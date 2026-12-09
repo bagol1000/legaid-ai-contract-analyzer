@@ -14,6 +14,9 @@ var cases = JsonSerializer.Deserialize<EvalCases>(
     File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases.json")),
     new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 var repoRoot = FindRepoRoot();
+// Precyzja powołań: każda powołana etykieta musi istnieć w bazie, z której korzysta serwer.
+var knowledgeLabels = Checks.KnowledgeLabels(
+    File.ReadLines(Path.Combine(repoRoot, "src", "LegAid.Api", "Infrastructure", "Knowledge", "przepisy.txt")));
 
 using var http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(180) };
 
@@ -38,10 +41,12 @@ foreach (var chat in cases.Chat)
         var answer = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("answer").GetString()!;
 
         var missing = Checks.MissingLabels(answer, chat.Expected);
+        var cited = Checks.CitedLabels(Checks.Bracketed(answer));
         List<string> problems = [.. missing.Select(l => $"brak: {l}")];
+        problems.AddRange(cited.Where(l => !knowledgeLabels.Contains(l)).Select(l => $"spoza bazy: {l}"));
         if (chat.Phrase is not null && !answer.Contains(chat.Phrase, StringComparison.OrdinalIgnoreCase))
             problems.Add($"brak frazy „{chat.Phrase}”");
-        return (chat.Expected.Count - missing.Count, problems);
+        return (chat.Expected.Count - missing.Count, cited, problems);
     }));
 }
 
@@ -63,13 +68,15 @@ foreach (var document in cases.Documents)
 
         var legalBasis = string.Join("\n", Checks.LegalBasis(report));
         var missing = Checks.MissingLabels(legalBasis, document.Expected);
+        var cited = Checks.CitedLabels(Checks.LegalBasis(report));
         var reportText = Checks.AllStrings(report);
 
         List<string> problems = [.. missing.Select(l => $"brak: {l}")];
+        problems.AddRange(cited.Where(l => !knowledgeLabels.Contains(l)).Select(l => $"spoza bazy: {l}"));
         problems.AddRange(document.MustNotContain
             .Where(value => reportText.Contains(value, StringComparison.OrdinalIgnoreCase))
             .Select(value => $"wyciek: {value}"));
-        return (document.Expected.Count - missing.Count, problems);
+        return (document.Expected.Count - missing.Count, cited, problems);
     }));
 }
 
@@ -77,23 +84,26 @@ var passed = results.Count(r => r.Passed);
 var hit = results.Sum(r => r.Hit);
 var expected = results.Sum(r => r.Expected);
 Console.WriteLine();
+var cited = results.Sum(r => r.Cited.Count);
+var inBase = results.Sum(r => r.Cited.Count(knowledgeLabels.Contains));
 Console.WriteLine($"Zaliczone przypadki: {passed}/{results.Count}, trafione etykiety: {hit}/{expected} ({(expected == 0 ? 100 : 100.0 * hit / expected):0}%)");
+Console.WriteLine($"Precyzja powołań: {inBase}/{cited} powołanych etykiet istnieje w bazie ({(cited == 0 ? 100 : 100.0 * inBase / cited):0}%)");
 
 return passed == results.Count ? 0 : 1;
 
 // Uruchamia jeden przypadek, mierzy czas i wypisuje wynik w jednej linii.
-static async Task<CaseResult> RunAsync(string name, int expected, Func<Task<(int Hit, List<string> Problems)>> run)
+static async Task<CaseResult> RunAsync(string name, int expected, Func<Task<(int Hit, List<string> Cited, List<string> Problems)>> run)
 {
     var stopwatch = Stopwatch.StartNew();
     CaseResult result;
     try
     {
-        var (hit, problems) = await run();
-        result = new(problems.Count == 0, hit, expected, problems);
+        var (hit, cited, problems) = await run();
+        result = new(problems.Count == 0, hit, expected, cited, problems);
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException)
     {
-        result = new(false, 0, expected, [$"błąd: {ex.Message}"]);
+        result = new(false, 0, expected, [], [$"błąd: {ex.Message}"]);
     }
 
     var details = result.Problems.Count > 0 ? "  " + string.Join("; ", result.Problems) : "";
@@ -121,4 +131,4 @@ record ChatCase(string Name, string Message, List<string> Expected, string? Phra
 
 record DocumentCase(string Name, string File, List<string> Expected, List<string> MustNotContain);
 
-record CaseResult(bool Passed, int Hit, int Expected, List<string> Problems);
+record CaseResult(bool Passed, int Hit, int Expected, List<string> Cited, List<string> Problems);

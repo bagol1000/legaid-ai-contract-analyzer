@@ -1,0 +1,123 @@
+# Plan: duża baza przepisów i RAG
+
+Cel: analizator głównie umów o pracę, docelowo dowolnych umów, więc duża baza zamiast 20 artykułów. RAG zastąpi ADR-0003 (nowy ADR-0012). Źródło bazy opisuje ADR-0010, wybór brzmienia ADR-0009. Co już zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
+
+## Następne kroki (stan na 2026-12-09)
+
+Ustalone:
+- Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Linux), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo.
+- **Na razie bez trybu zapasowego**: gdy serwer z bazą jest niedostępny, RAG nie działa (ryzyko na pokazie).
+- **Wyszukiwanie hybrydowe**: pgvector (podobieństwo znaczeniowe) + wyszukiwanie pełnotekstowe Postgresa (dokładne numery i terminy), łączone przez RRF (suma `1/(60 + miejsce)` z obu list).
+- Model embeddingów wybieramy testem (krok 2); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać.
+
+Kroki:
+1. **Zestaw testowy wyszukiwania**: 40–60 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). Propozycję przygotowuje Claude, przepisy sprawdza zespół. Przyda się też później w ewaluacji RAG.
+2. **Test modeli embeddingów** (skrypt w `tools/`, sama wyszukiwarka bez LLM i bez Postgresa): recall@10 i MRR na zestawie z kroku 1. Kandydaci:
+   - z API: OpenAI `text-embedding-3-small` i `text-embedding-3-large`, Jina `jina-embeddings-v3`, Mistral `mistral-embed`, Voyage `voyage-4`,
+   - otwarte: `stella-pl-retrieval` (wersja 8k, czyta długie teksty) i `Qwen3-Embedding` (0.6B na procesorze, 8B tylko z kartą graficzną ok. 16 GB).
+   Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
+   Przed testem: sprawdzić, czy serwer z bazą albo któryś komputer ma kartę graficzną NVIDIA (ile GB), i założyć konta z kluczami API w Jina, Mistral i Voyage.
+3. **ADR-0012**: pgvector, wyszukiwanie hybrydowe z RRF, wybrany model embeddingów, brak trybu zapasowego.
+4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding` (wymiar wybranego modelu; powyżej 2000 wymiarów indeks tylko na `halfvec` albo bez indeksu, co przy kilku tysiącach rekordów wystarcza), nazwa modelu, kolumna pełnotekstowa (konfiguracja `simple`, Postgres nie ma polskiego słownika).
+5. **Ładowanie bazy**: krok w narzędziu, który liczy embeddingi i zapisuje rekordy do Postgresa, przeliczając tylko zmienione.
+Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
+
+6. Dalej sekcje 3–5 niżej: `Search` w API, zapytania agentów, sprawdzanie powołań, ewaluacja i porównanie z wynikiem bazowym.
+
+Później, gdy RAG działa na co dzień: **automatyczne monitorowanie zmian w prawie**, działające samo, bez ręcznego uruchamiania. Zadanie według harmonogramu (np. codziennie; cron na serwerze z bazą albo GitHub Actions) w trybie „tylko sprawdź” pyta API Sejmu o nowelizacje i nowe teksty jednolite aktów z `acts.json` i zgłasza je (zgłoszenie na GitHubie albo mail); w wersji pełnej przebudowuje bazę i otwiera PR z diffem przepisów.
+
+Przed tym wszystkim: PR z gałęzi `baza-przepisow-i-brzmienia` (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń z ADR-0011, zmiany w czacie, skille, dokumentacja) czeka na założenie i przegląd.
+
+## 1. Źródła
+
+API Sejmu (ELI), dokumentacja: https://api.sejm.gov.pl/eli_pl.html. Lista aktów jest w `tools/LegAid.KnowledgeBuilder/acts.json` (kolejne: `acts-na-pozniej.json`).
+
+Bierzemy **ostatni tekst jednolity** (oficjalny, osobna pozycja Dz.U.). Część aktów ma po nim obowiązujące już nowelizacje; aktualny jest wtedy tekst ujednolicony (`…Lj.pdf`), którego parser jeszcze nie obsługuje (`BAZA-BRAKI.md`). Pliku `text.html` aktu pierwotnego nie używamy, bo to brzmienie z dnia uchwalenia.
+
+Przydatne adresy:
+- metadane i odwołania: `/eli/acts/DU/{rok}/{poz}` albo same odwołania: `/eli/acts/DU/{rok}/{poz}/references`,
+- tekst: `/eli/acts/DU/{rok}/{poz}/text.pdf`, tekst ujednolicony: `/eli/acts/DU/{rok}/{poz}/text/U/{plik}Lj.pdf`,
+- struktura aktu (lista kontrolna parsera): `/eli/acts/DU/{rok}/{poz}/struct`,
+- zmienione akty od daty: `/eli/changes/acts?since=RRRR-MM-DDTHH:mm:ss`.
+
+Uwagi:
+- **Kwoty minimalnego wynagrodzenia są tylko w corocznych rozporządzeniach.** Co roku we wrześniu dochodzi rozporządzenie na kolejny rok i trzeba je dopisać do `acts.json`.
+- KC ma zmianę wchodzącą w życie 2028-11-01, prawa konsumenta 2027-09-27. Narzędzie oznacza takie zmiany w raporcie i w `changesNotInText`.
+- Kolejny akt dokładamy przez dopisanie go do `acts.json`; źródła spoza API są w `BAZA-BRAKI.md`.
+
+## 2. Budowa bazy
+
+Narzędzie `tools/LegAid.KnowledgeBuilder` jest gotowe (opis w `ZMIANY-BAZA.md`). Zostały:
+- **Embeddingi:** model wybrany testem („Następne kroki”), zapis w Postgresie razem z nazwą modelu.
+- Tekst ujednolicony, załączniki i rozporządzenie urlopowe (`ZMIANY-BAZA.md`, „Co jeszcze potrzebne”).
+
+## 3. Wyszukiwanie w API
+
+- `IKnowledgeSource` dostaje `Search(query, topK, kategorie)`. Nowa implementacja w `Infrastructure/Knowledge` pyta Postgresa z pgvector (Npgsql); embedding pytania liczy tym samym modelem co bazę.
+- **Hybrydowo:** pgvector i wyszukiwanie pełnotekstowe Postgresa w jednym zapytaniu, łączone przez RRF. Samo wyszukiwanie po słowach gubiło kiedyś art. 117 KC, same embeddingi bywają słabe na numerach i terminach prawnych.
+- **Stały rdzeń** zawsze w kontekście: KC art. 385¹–385³ (klauzule niedozwolone), KP art. 18 (postanowienia mniej korzystne od przepisów są nieważne).
+- **Zapytanie dla każdego agenta:**
+  - recenzent: rodzaj umowy i treść paragrafu,
+  - analityk: rodzaj umowy i streszczenie (pod brakujące postanowienia, np. KP art. 29),
+  - weryfikator: przepisy, które dostali recenzenci,
+  - czat: pytanie i kilka ostatnich wiadomości.
+- `AgentMessages.Start(instrukcje, zapytanie)`: najpierw reguły i stały rdzeń (stały początek pod cache promptu), potem znalezione przepisy.
+- Ustawienia w `appsettings.json`: `Knowledge:TopK` (start: 10), model embeddingów; dane połączenia z bazą w user-secrets.
+- **Pola rekordów, o których model musi wiedzieć** (reguły w `LegalAgentPrompts.KnowledgeRules`):
+  - `part`/`parts`: długi artykuł jest w kilku rekordach z tą samą etykietą i dopiskiem `[część 2 z 9]`; dopisek nie jest przepisem, a powołanie to sama etykieta,
+  - `changesNotInText`: akt ma nowelizację spoza tekstu jednolitego, więc przy jego przepisach trzeba dodać dopisek, że tekst może być nieaktualny, i kazać modelowi o tym wspomnieć,
+  - `category`: zawężanie wyszukiwania do rodzaju umowy (np. umowa o pracę: `zatrudnienie` i `cywilne`).
+- **`IKnowledgeSource.Find(etykieta)`** w implementacji z Postgresa: z niego korzysta podgląd przepisu w czacie (`GET /api/knowledge`) i przyszłe `pobierz_przepis`; części długiego artykułu zwracać w kolejności `part`.
+- **Usunąć wyjątek od ADR-0004 dla wyników narzędzi** (ADR-0011): w promptach model może podać przepis wskazany przez narzędzie, choć nie ma go w małej bazie (rozporządzenia o minimalnym wynagrodzeniu, KP art. 30 i 36). Z dużą bazą wyjątek jest zbędny; miejsca oznaczone `TODO(RAG, ADR-0012)` w `Logic/Prompts/`.
+- **Narzędzie `pobierz_przepis(etykieta)`** (ADR-0011): dokładny przepis, gdy umowa, pismo albo użytkownik powołuje go wprost, np. „zakaz konkurencji w rozumieniu art. 101¹ KP”; wyszukiwanie po znaczeniu może go pominąć.
+- **Sprawdzanie powołań w kodzie:** etykiety z `LegalBasis` muszą być wśród przepisów, które agent dostał, a jeśli nie są, odrzucamy je albo oznaczamy. W czacie oznaczamy w odpowiedzi etykiety spoza bazy.
+
+## 4. Ewaluacja (`tests/LegAid.Eval/cases.json`)
+
+Wynik na starej bazie jest zapisany w `EWALUACJA-WYNIKI.md`; po zmianie porównujemy z nim. Precyzja powołań (punkt 1 niżej) jest już liczona: etykieta spoza bazy oblewa przypadek.
+
+Dziś ewaluacja sprawdza tylko, czy padły oczekiwane etykiety (i fraza), a w raporcie umowy, czy nie wyciekły dane. Nie sprawdza wniosku, błędnych powołań ani miejsca ryzyka. Usprawnienia, od najważniejszych przy dużej bazie:
+
+1. **Precyzja powołań:** każda etykieta w odpowiedzi musi istnieć w bazie, inaczej przypadek oblany. Etykiety spoza `expected` wypisujemy jako ostrzeżenie.
+2. **Ryzyko przy właściwym paragrafie:** w przypadkach z umowami `expected` jako pary, np. `"§ 5": ["KC art. 483"]`, zamiast płaskiej listy.
+3. **Przypadki negatywne:** poprawny paragraf lub umowa bez wad, gdzie nie może być ryzyka wysokiego poziomu.
+4. **Wnioski:** pole `keyPoints` z tezami, które odpowiedź musi zawierać, np. „urlop należy się od pierwszego miesiąca”. Ocenia drugi model (LLM jako sędzia) według stałej instrukcji: zawiera, brak, przeczy.
+5. **Kilka przebiegów** na przypadek (np. 3), wynik jako odsetek zaliczeń.
+6. **Kontrola przez człowieka:** próbkę odpowiedzi ocenia ktoś z wiedzą prawniczą. Automat tego nie zastąpi.
+
+Zmiany w istniejących przypadkach:
+- „Pytanie spoza bazy” (testament) przestanie być spoza bazy, bo KC ma prawo spadkowe. Zamienić na pytanie np. z prawa karnego albo podatków.
+
+Nowe pytania (numery artykułów sprawdzić w pobranym tekście):
+
+| Pytanie | Oczekiwane przepisy |
+|---|---|
+| Okres wypowiedzenia po 4 latach pracy | KP art. 36 |
+| Okres próbny na 6 miesięcy | KP art. 25 |
+| Czwarta z kolei umowa na czas określony | KP art. 25¹ |
+| Pensja poniżej minimalnej | ustawa o minimalnym wynagrodzeniu art. 6 |
+| Zlecenie za stawkę godzinową poniżej minimalnej | ustawa o minimalnym wynagrodzeniu art. 8a |
+| Kara pieniężna za spóźnienie | KP art. 108 |
+| Nadgodziny bez dodatku | KP art. 151¹ |
+| Zakaz konkurencji po odejściu bez odszkodowania | KP art. 101² |
+| Zrzeczenie się urlopu w umowie | KP art. 152 |
+| Pracownik tymczasowy dłużej niż 18 miesięcy | ustawa o pracownikach tymczasowych art. 20 |
+| Zwrot towaru kupionego przez internet | ustawa o prawach konsumenta art. 27 |
+| Termin zapłaty 120 dni w umowie B2B | ustawa o transakcjach handlowych art. 7 |
+
+Nowe dokumenty w `samples/` (fikcyjne dane, z `mustNotContain`):
+- `umowa-o-prace.docx`: wypowiedzenie krótsze niż ustawowe, kara pieniężna za spóźnienie, zrzeczenie się urlopu, pensja poniżej minimum, zakaz konkurencji bez odszkodowania,
+- `umowa-zlecenia.pdf`: stawka poniżej minimalnej, ukryte cechy stosunku pracy.
+
+Obecne przypadki z najmem zostają jako test regresji.
+
+## 5. Kolejność pracy
+
+1. Narzędzie: pobranie i cięcie aktów, podział długich artykułów, testy parsera, porównanie z `/struct` (zrobione).
+2. Dwa brzmienia: dopiski z datami z przypisów, data i data graniczna w prompcie, wybór brzmienia przez model (zrobione, sprawdzone w ewaluacji).
+3. Akty pod umowy o pracę, KC i najczęstsze inne umowy (zrobione, 28 aktów; reszta w `acts-na-pozniej.json`).
+4. Zestaw testowy i test modeli embeddingów, ADR-0012, schemat i ładowanie bazy w Postgresie („Następne kroki”).
+5. `Search` w API, stały rdzeń, zmiana `AgentMessages`.
+6. Sprawdzanie powołań w kodzie.
+7. Ewaluacja: precyzja powołań i ryzyka przy paragrafach (punkty 1–3 z sekcji 4) przed porównaniem baz, potem nowe przypadki i przykładowe umowy, porównanie wyników ze starą bazą. LLM jako sędzia i kilka przebiegów na końcu.
+8. Aktualizacja `ARCHITEKTURA.md`, `ZMIANY.md`, `DEMO.md` (liczba przepisów).

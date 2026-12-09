@@ -3,10 +3,12 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using LegAid.Api.Logic.Prompts;
+using LegAid.Api.Logic.Tools;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 // Cała aplikacja w pamięci, z udawanym modelem zamiast OpenAI. Anonimizacja i odczyt dokumentów są prawdziwe.
 public class EndpointTests
@@ -80,12 +82,46 @@ public class EndpointTests
         Assert.DoesNotContain("k.zielinska@example.com", sentToModel);
     }
 
-    private HttpClient CreateClient() =>
+    [Theory]
+    // Prawdziwa mała baza (przepisy.txt): KP art. 94³ ma dwa brzmienia, paragraf i przecinek są ucinane.
+    [InlineData("KP art. 94³", "KP art. 94³", 2)]
+    [InlineData("KC art. 484 § 2", "KC art. 484", 1)]
+    [InlineData("Ustawa o ochronie praw lokatorów, art. 6", "Ustawa o ochronie praw lokatorów art. 6", 1)]
+    public async Task KnowledgeReturnsArticleTextByLabel(string label, string expectedLabel, int texts)
+    {
+        var article = await CreateClient().GetFromJsonAsync<JsonElement>($"/api/knowledge?label={Uri.EscapeDataString(label)}");
+
+        Assert.Equal(expectedLabel, article.GetProperty("label").GetString());
+        Assert.Equal(texts, article.GetProperty("texts").GetArrayLength());
+        Assert.StartsWith("Art. ", article.GetProperty("texts")[0].GetString());
+    }
+
+    [Theory]
+    [InlineData("KP art. 36", HttpStatusCode.NotFound)]
+    [InlineData("", HttpStatusCode.BadRequest)]
+    public async Task KnowledgeRejectsMissingOrUnknownLabel(string label, HttpStatusCode expected)
+    {
+        var response = await CreateClient().GetAsync($"/api/knowledge?label={Uri.EscapeDataString(label)}");
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public void MinimumWageRatesComeFromAppsettings()
+    {
+        var rates = Factory().Services.GetRequiredService<IOptions<MinimumWageOptions>>().Value.ByYear();
+
+        Assert.Equal(new MinimumWageRate(4950m, 32.30m), rates[2027]);
+    }
+
+    private HttpClient CreateClient() => Factory().CreateClient();
+
+    private WebApplicationFactory<Program> Factory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("OpenAI:ApiKey", "test");
             builder.ConfigureServices(services => services.AddSingleton<IChatClient>(_chat));
-        }).CreateClient();
+        });
 
     private static string Respond(IReadOnlyList<ChatMessage> messages) => messages[0].Text switch
     {

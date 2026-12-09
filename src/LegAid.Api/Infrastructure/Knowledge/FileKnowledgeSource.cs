@@ -10,4 +10,7 @@ public sealed class FileKnowledgeSource(string path) : IKnowledgeSource
     private readonly IReadOnlyList<KnowledgeFragment> _fragments = KnowledgeFileParser.Parse(File.ReadLines(path));
 
     public IReadOnlyList<KnowledgeFragment> GetAll() => _fragments;
+
+    public IReadOnlyList<KnowledgeFragment> Find(string label) =>
+        KnowledgeLabel.Normalize(label) is { } normalized ? [.. _fragments.Where(f => f.Source == normalized)] : [];
 }

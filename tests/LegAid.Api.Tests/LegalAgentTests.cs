@@ -9,7 +9,7 @@ public class LegalAgentTests
     private readonly FakeChatClient _chat = new(_ => "Odpowiedź modelu");
 
     private LegalAgent CreateAgent(bool knowledgeEnabled = true) =>
-        new(_chat, TestAgents.Messages(knowledgeEnabled), new FakeAnonymizer(), NullLogger<LegalAgent>.Instance);
+        new(_chat, TestAgents.Messages(knowledgeEnabled), new FakeAnonymizer(), TestAgents.Tools, NullLogger<LegalAgent>.Instance);
 
     [Fact]
     public async Task SendsInstructionsKnowledgeHistoryAndMessage()
@@ -18,11 +18,23 @@ public class LegalAgentTests
             [new(ChatTurnRole.User, "umowa"), new(ChatTurnRole.Assistant, "analiza")]);
 
         var messages = Assert.Single(_chat.Calls);
-        Assert.Equal([ChatRole.System, ChatRole.System, ChatRole.User, ChatRole.Assistant, ChatRole.User], messages.Select(m => m.Role));
+        Assert.Equal([ChatRole.System, ChatRole.System, ChatRole.System, ChatRole.User, ChatRole.Assistant, ChatRole.User], messages.Select(m => m.Role));
         Assert.Equal(LegalAgentPrompts.System, messages[0].Text);
         Assert.Contains("[KC art. 483]", messages[1].Text);
+        Assert.StartsWith("Dzisiejsza data: 22 listopada 2026 r.", messages[2].Text);
         Assert.Equal("a co z § 7?", messages[^1].Text);
         Assert.Equal("Odpowiedź modelu", answer.Text);
+    }
+
+    [Fact]
+    public async Task GivesModelCalculationTools()
+    {
+        await CreateAgent().AskAsync("pytanie");
+
+        var tools = Assert.Single(_chat.Options)!.Tools!;
+        Assert.Equal(
+            ["oblicz_przedawnienie", "oblicz_okres_wypowiedzenia", "sprawdz_minimalne_wynagrodzenie", "sprawdz_minimalna_stawke_godzinowa"],
+            tools.Select(t => t.Name));
     }
 
     [Fact]
@@ -30,7 +42,8 @@ public class LegalAgentTests
     {
         await CreateAgent(knowledgeEnabled: false).AskAsync("pytanie");
 
-        Assert.Equal([ChatRole.System, ChatRole.User], Assert.Single(_chat.Calls).Select(m => m.Role));
+        // Bez bazy zostają instrukcje i dzisiejsza data.
+        Assert.Equal([ChatRole.System, ChatRole.System, ChatRole.User], Assert.Single(_chat.Calls).Select(m => m.Role));
     }
 
     [Fact]
@@ -41,8 +54,8 @@ public class LegalAgentTests
         await CreateAgent().AskAsync("pytanie", history);
 
         var messages = Assert.Single(_chat.Calls);
-        Assert.Equal(2 + 20 + 1, messages.Count);
-        Assert.Equal("wiadomość 6", messages[2].Text);
+        Assert.Equal(3 + 20 + 1, messages.Count);
+        Assert.Equal("wiadomość 6", messages[3].Text);
     }
 
     [Fact]

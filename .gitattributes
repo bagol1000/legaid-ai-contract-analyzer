@@ -1,0 +1,4 @@
+# Baza przepisów i raport tworzy tools/LegAid.KnowledgeBuilder; nie poprawiamy ich ręcznie.
+# GitHub zwija wygenerowane pliki w przeglądzie zmian.
+knowledge/przepisy.jsonl linguist-generated=true
+knowledge/raport.md linguist-generated=true

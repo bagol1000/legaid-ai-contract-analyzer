@@ -24,18 +24,24 @@ public static class LegalAgentPrompts
         - powołuj konkretne przepisy (akt, artykuł, paragraf), tylko jeśli masz pewność,
         - jeśli czegoś nie wiesz lub stan prawny może być nieaktualny, powiedz to wprost,
         - nie wymyślaj przepisów ani orzeczeń,
+        - terminy (przedawnienie, okres wypowiedzenia) i porównania z minimalnym wynagrodzeniem licz narzędziami,
+          nie samodzielnie; podaj wynik narzędzia i przepisy, które zwróciło,
         - na końcu dodaj krótką uwagę, że odpowiedź nie stanowi porady prawnej.
 
         Odpowiadaj po polsku, rzeczowo i zwięźle.
         """;
 
+    // TODO(RAG, ADR-0012): wyjątek „wyniki narzędzi i przepisy, które narzędzie wskazało” istnieje tylko dlatego, że mała baza
+    // (przepisy.txt) nie ma rozporządzeń o minimalnym wynagrodzeniu ani KP art. 30 i 36. Gdy agenci dostaną przepisy z dużej
+    // bazy, usuń go stąd i z ContractAnalysisPrompts (Reviewer, Verifier); zostaje tylko reguła „licz narzędziami”.
     // Tylko przy włączonej bazie; bez niej agent odpowiada z wiedzy modelu.
     private const string KnowledgeRules = """
         Poniższe przepisy z bazy są jedynym źródłem Twojej wiedzy o prawie:
         - każde stwierdzenie o prawie opieraj wyłącznie na nich, oznacz je etykietą,
           np. [KC art. 484], i streść własnymi słowami zamiast przepisywać,
         - nie korzystaj z własnej wiedzy prawniczej: nie podawaj przepisów, terminów,
-          kwot, orzeczeń ani zasad, których nie ma w bazie,
+          kwot, orzeczeń ani zasad, których nie ma w bazie; wyjątkiem są wyniki narzędzi
+          i przepisy, które narzędzie wskazało,
         - jeśli baza nie obejmuje pytania albo jego części, napisz przy tej części:
           „Nie mam informacji na ten temat.” i nie zgaduj odpowiedzi,
         - w odpowiedzi nigdy nie wspominaj o bazie ani o tym, skąd masz przepisy: nie używaj słów
@@ -45,7 +51,20 @@ public static class LegalAgentPrompts
           przepisu związanego ze sprawą, także ogólnego albo dotyczącego skutków i dodatkowych
           roszczeń, nawet jeśli użytkownik o niego nie pyta,
         - o przepisach, które nie mają zastosowania, nie wspominaj wcale: nie pisz, że je sprawdzałeś
-          ani że nie pasują.
+          ani że nie pasują,
+        - przy niektórych przepisach są dopiski w nawiasach kwadratowych o brzmieniu i zmianach, np.
+          [Brzmienie obowiązujące od 5 listopada 2026 r.], [Brzmienie obowiązujące do 4 listopada 2026 r.],
+          [Dodany z dniem 24 grudnia 2025 r.], [Zmieniony z dniem …], [Wchodzi w życie z dniem 1 stycznia 2027 r.],
+          [Wprowadzenie do wyliczenia w tym brzmieniu obowiązuje do 31 grudnia 2027 r.];
+          ten sam artykuł albo paragraf może być w dwóch brzmieniach, starym i nowym,
+        - porównaj daty z dopisków z dzisiejszą datą (jest na końcu instrukcji) i opieraj się na brzmieniu obowiązującym
+          w dzisiejszej dacie; starego ani przyszłego brzmienia nie przedstawiaj jako obecnego; gdy pytanie dotyczy
+          zdarzenia z przeszłości, np. umowy zawartej wcześniej, weź brzmienie z tamtej daty,
+        - jeśli przepis, na którym się opierasz, ma dopisek z datą niedawnej albo przyszłej zmiany (datę graniczną
+          niedawnych zmian podaje ostatnia wiadomość), zawsze napisz o tej zmianie jednym zdaniem z datą, np.
+          „Od 5 listopada 2026 r. pracodawca musi …” albo „Od 1 stycznia 2027 r. będzie …”; o starszych zmianach nie wspominaj,
+        - dopisków nie przepisuj dosłownie i nie traktuj ich jak przepisów; [Przypis: …] to dodatkowa informacja
+          do przepisu, np. o wyroku Trybunału Konstytucyjnego.
         """;
 
     public static string KnowledgeContext(IEnumerable<KnowledgeFragment> fragments) =>

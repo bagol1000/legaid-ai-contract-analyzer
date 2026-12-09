@@ -5,6 +5,7 @@ using LegAid.Api.Infrastructure.Documents;
 using LegAid.Api.Infrastructure.Knowledge;
 using LegAid.Api.Logic;
 using LegAid.Api.Logic.ContractAnalysis;
+using LegAid.Api.Logic.Tools;
 using LegAid.Api.Presentation.Endpoints;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -37,19 +38,28 @@ builder.Services
     {
         var openAI = sp.GetRequiredService<IOptions<OpenAIOptions>>().Value;
 
+        // Responses API (/v1/responses), a nie Chat Completions: gpt-6-luna z rozumowaniem obsługuje narzędzia
+        // (tool calling, ADR-0011) tylko tutaj; przez /v1/chat/completions zwraca błąd 400.
+        // SDK oznacza ten interfejs jako eksperymentalny (OPENAI001), więc przy aktualizacji pakietów OpenAI sprawdzić, czy się nie zmienił.
+#pragma warning disable OPENAI001
         return new OpenAIClient(openAI.ApiKey)
-            .GetChatClient(openAI.Model)
-            .AsIChatClient();
+            .GetResponsesClient()
+            .AsIChatClient(openAI.Model);
+#pragma warning restore OPENAI001
     })
     .UseFunctionInvocation()
     .UseLogging();
 
 builder.Services.Configure<KnowledgeOptions>(builder.Configuration.GetSection(KnowledgeOptions.SectionName));
+builder.Services.Configure<ClockOptions>(builder.Configuration.GetSection(ClockOptions.SectionName));
+builder.Services.Configure<MinimumWageOptions>(builder.Configuration.GetSection(MinimumWageOptions.SectionName));
+builder.Services.AddSingleton<LegalTools>();
 builder.Services.AddSingleton<IKnowledgeSource>(
     new FileKnowledgeSource(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "Knowledge", "przepisy.txt")));
 
 builder.Services.AddSingleton<IAnonymizer, RegexAnonymizer>();
 builder.Services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AgentMessages>();
 
 builder.Services.AddScoped<ILegalAgent, LegalAgent>();
@@ -80,5 +90,6 @@ app.UseStaticFiles();
 
 app.MapAgentEndpoints();
 app.MapContractEndpoints();
+app.MapKnowledgeEndpoints();
 
 app.Run();

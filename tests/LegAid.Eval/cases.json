@@ -30,6 +30,12 @@
       "message": "Jak napisać testament i czy mogę wydziedziczyć syna?",
       "expected": [],
       "phrase": "Nie mam informacji"
+    },
+    {
+      "name": "Mobbing – nowe brzmienie",
+      "message": "Czy pracodawca musi przeciwdziałać mobbingowi?",
+      "expected": ["KP art. 94³"],
+      "phrase": "5 listopada 2026"
     }
   ],
   "documents": [

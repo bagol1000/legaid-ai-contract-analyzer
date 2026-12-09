@@ -5,5 +5,10 @@
   <Folder Name="/tests/">
     <Project Path="tests/LegAid.Api.Tests/LegAid.Api.Tests.csproj" />
     <Project Path="tests/LegAid.Eval/LegAid.Eval.csproj" />
+    <Project Path="tests/LegAid.KnowledgeBuilder.Tests/LegAid.KnowledgeBuilder.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/LegAid.KnowledgeBuilder/LegAid.KnowledgeBuilder.csproj" />
+    <Project Path="tools/LegAid.KnowledgeBuilder.Core/LegAid.KnowledgeBuilder.Core.csproj" />
   </Folder>
 </Solution>

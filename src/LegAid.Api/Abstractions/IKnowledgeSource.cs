@@ -7,4 +7,8 @@ namespace LegAid.Api.Abstractions;
 public interface IKnowledgeSource
 {
     IReadOnlyList<KnowledgeFragment> GetAll();
+
+    // Przepis po etykiecie (np. do podglądu w czacie). Kilka fragmentów, gdy artykuł ma dwa brzmienia
+    // albo jest podzielony na części; pusta lista, gdy go nie ma.
+    IReadOnlyList<KnowledgeFragment> Find(string label);
 }

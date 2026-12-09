@@ -8,7 +8,6 @@ Co było na początku, co zmieniliśmy i co warto jeszcze zrobić na obecnym eta
 - Model `gpt-5-nano`.
 - Każde pytanie było osobne, bez pamięci rozmowy.
 - Baza wiedzy to 19 artykułów w `Knowledge/przepisy.txt`, wyszukiwanie działa lokalnie.
-- Na komputerach z włączonym Smart App Control `dotnet run` kończył się błędem, bo Windows blokował niepodpisany `LegAid.Api.exe`.
 
 ## Co zostało zmienione
 
@@ -36,10 +35,6 @@ Czat pokazuje czas oczekiwania, formatuje odpowiedzi i wyróżnia powołania na 
 | Tokeny wyjścia | 4490–8628 | 486–1568 |
 | Art. 483 KC przy karze za czynsz | Pominięty | Użyty poprawnie |
 | Art. 385³ pkt 23 przy sądzie klubu | Pominięty | Użyty poprawnie |
-
-### Uruchamianie
-
-W `LegAid.Api.csproj` dodane jest `<UseAppHost>false</UseAppHost>`. Projekt nie tworzy już pliku `.exe`, więc `dotnet run` działa także przy włączonym Smart App Control.
 
 ### Cała baza zamiast wyszukiwania
 
@@ -91,8 +86,6 @@ Przed wysłaniem do modelu usuwamy dane osobowe, w umowach i w wiadomościach z 
 
 ### Przed pokazem
 
-- [ ] Przejść wszystkie pytania z demo w przeglądarce i zapisać dobre odpowiedzi na wypadek braku sieci.
-- [ ] Sprawdzić koszt `gpt-6-luna` na koncie OpenAI.
 - [x] Sprawdzić wygląd czatu w trybie ciemnym.
 
 ## Znane ograniczenia
@@ -109,9 +102,10 @@ Na tym etapie można je zostawić, ale warto o nich wiedzieć przy pokazie:
 
 ## Poza zakresem wczesnego demo
 
-Plany z `Wizja.md`, na razie niezrobione:
+Plany z `Wizja.md`:
 
-- narzędzia dla modelu (function calling),
-- generowanie poprawionej wersji umowy,
-- pełne teksty ustaw i wyszukiwanie przez embeddingi,
-- sprawdzanie w kodzie, czy powołane przepisy są w bazie.
+- narzędzia dla modelu (function calling): zrobione dla obliczeń (ADR-0011),
+- **poprawiona umowa wysyłana użytkownikowi**: po analizie użytkownik dostaje swoją umowę z naniesionymi proponowanymi brzmieniami z raportu, np. jako DOCX do pobrania z czatu albo mailem (sposób dostarczenia do ustalenia). Analiza działa na tekście bez danych osobowych, więc do poprawionej umowy trzeba z powrotem wstawić prawdziwe dane, a zmiany oznaczyć (np. jako śledzone zmiany w DOCX), żeby było widać, co poprawiono,
+- pełne teksty ustaw i wyszukiwanie przez embeddingi: w toku (`PLAN-BAZA.md`),
+- sprawdzanie w kodzie, czy powołane przepisy są w bazie,
+- automatyczne monitorowanie zmian w prawie przez API Sejmu (`PLAN-BAZA.md`).

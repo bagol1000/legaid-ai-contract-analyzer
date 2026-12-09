@@ -78,7 +78,7 @@ public class ContractAnalyzerTests
         var analyzer = new ContractAnalyzer(
             new FakeAnonymizer(),
             new ContractAnalystAgent(chat, messages),
-            new ClauseReviewerAgent(chat, messages),
+            new ClauseReviewerAgent(chat, messages, TestAgents.Tools),
             new ReportVerifierAgent(chat, messages));
 
         List<ContractAnalysisUpdate> updates = [];

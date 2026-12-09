@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using LegAid.Api.Abstractions;
 using LegAid.Api.Logic;
+using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -12,10 +13,14 @@ internal sealed class FakeChatClient(Func<IReadOnlyList<ChatMessage>, string> re
 {
     public ConcurrentQueue<IReadOnlyList<ChatMessage>> Calls { get; } = new();
 
+    // Opcje każdego wywołania, np. żeby sprawdzić, jakie narzędzia dostał model.
+    public ConcurrentQueue<ChatOptions?> Options { get; } = new();
+
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         var list = messages.ToList();
         Calls.Enqueue(list);
+        Options.Enqueue(options);
         return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, respond(list))));
     }
 
@@ -24,6 +29,7 @@ internal sealed class FakeChatClient(Func<IReadOnlyList<ChatMessage>, string> re
     {
         var list = messages.ToList();
         Calls.Enqueue(list);
+        Options.Enqueue(options);
         foreach (var word in respond(list).Split(' '))
         {
             await Task.Yield();
@@ -51,10 +57,25 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
 {
     public IReadOnlyList<KnowledgeFragment> GetAll() =>
         [new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej.")];
+
+    public IReadOnlyList<KnowledgeFragment> Find(string label) => [.. GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label))];
+}
+
+// Stała chwila, żeby testy nie zależały od dnia uruchomienia.
+internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
 }
 
 internal static class TestAgents
 {
-    public static AgentMessages Messages(bool knowledgeEnabled = true) =>
-        new(new FakeKnowledgeSource(), Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }));
+    public static readonly DateTimeOffset Now = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
+
+    public static readonly LegalTools Tools = new(Options.Create(new MinimumWageOptions { Rates = new() { ["2026"] = new(4806m, 31.40m) } }));
+
+    public static AgentMessages Messages(bool knowledgeEnabled = true, DateTimeOffset? now = null, DateOnly? clockToday = null) =>
+        new(new FakeKnowledgeSource(),
+            Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }),
+            Options.Create(new ClockOptions { Today = clockToday }),
+            new FixedTimeProvider(now ?? Now));
 }

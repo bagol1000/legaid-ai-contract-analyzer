@@ -1,11 +1,12 @@
 using LegAid.Api.Logic.Prompts;
+using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
 
 namespace LegAid.Api.Logic.ContractAnalysis;
 
 // Agent 2: ocenia jeden zapis umowy. Orkiestrator uruchamia go równolegle dla wszystkich zapisów.
-public sealed class ClauseReviewerAgent(IChatClient chatClient, AgentMessages agentMessages)
+public sealed class ClauseReviewerAgent(IChatClient chatClient, AgentMessages agentMessages, LegalTools tools)
 {
     public async Task<IReadOnlyList<ContractRisk>> ReviewAsync(
         ContractOverview overview,
@@ -21,7 +22,8 @@ public sealed class ClauseReviewerAgent(IChatClient chatClient, AgentMessages ag
             {clause.Text}
             """));
 
-        var response = await chatClient.GetResponseAsync<RiskList>(messages, cancellationToken: cancellationToken);
+        // Narzędzia do obliczeń, np. czy pensja w umowie nie jest niższa od minimalnej.
+        var response = await chatClient.GetResponseAsync<RiskList>(messages, new ChatOptions { Tools = tools.All }, cancellationToken: cancellationToken);
 
         // Oznaczenie zapisu znamy, więc nie polegamy na tym, co wpisał model.
         return [.. response.Result.Risks.Select(r => r.ToRisk() with { Clause = clause.Label })];

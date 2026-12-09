@@ -1,12 +1,19 @@
 # Ignoruj wszystko w katalogu głównym poza plikami projektu
 /*
 !/.gitignore
+!/.gitattributes
 !/LegAid.slnx
 !/README.md
 !/docs/
 !/src/
 !/tests/
 !/samples/
+!/tools/
+!/knowledge/
+# Z .claude/ tylko skille dla Claude Code; ustawienia lokalne zostają poza repo.
+!/.claude/
+/.claude/*
+!/.claude/skills/
 
 # Build
 bin/
@@ -18,6 +25,8 @@ x86/
 [Ll]og/
 [Ll]ogs/
 TestResults/
+# Pobrane akty (KnowledgeBuilder)
+cache/
 *.nupkg
 *.snupkg
 
