@@ -45,3 +45,21 @@ Zmiany względem punktu odniesienia: agent czatu i recenzent dostali narzędzia 
 | Umowa najmu (PDF) | ✓ | 3/3 | |
 
 Razem: 9/9 przypadków, 16/16 etykiet (100%), precyzja powołań 37/37 (100%). Bez regresji względem punktu odniesienia. Narzędzie do minimalnego wynagrodzenia sprawdzone ręcznie: przy 4500 zł brutto na pełny etat w 2027 r. model podał minimum 4950 zł i brak 450 zł.
+
+## 2026-12-09: test modeli embeddingów (PLAN-BAZA.md, krok 2)
+
+Sama wyszukiwarka, bez LLM: `tools/embedding-test/test_embeddings.py`, baza `knowledge/przepisy.jsonl` (3616 rekordów), zestaw `tests/LegAid.Eval/retrieval-cases.json` (79 przypadków, jeszcze bez przeglądu zespołu, więc wynik wstępny). Embedding rekordu to nazwa aktu i miejsce w akcie, a pod nimi treść przepisu. Recall@10: odsetek przepisów z `expected` w pierwszej dziesiątce; MRR: odwrotność miejsca pierwszego z nich. Rekordy wieloczęściowe liczą się jako jedna pozycja. Modele otwarte liczone na RTX 5060; czas jednego pytania to mediana na 8-rdzeniowym procesorze (float32).
+
+| Model | Wymiar | Recall@10 | MRR | Jedno pytanie na CPU |
+|---|---|---|---|---|
+| `Qwen3-Embedding-4B` (8-bit) | 2560 | **0,949** | **0,819** | ok. 1200 ms |
+| Voyage `voyage-4` | 1024 | 0,905 | 0,726 | API |
+| OpenAI `text-embedding-3-large` | 3072 | 0,835 | 0,647 | API |
+| `stella-pl-retrieval-8k` | 1024 | 0,823 | 0,593 | ok. 420 ms |
+| Jina `jina-embeddings-v3` | 1024 | 0,785 | 0,652 | API |
+| OpenAI `text-embedding-3-small` | 1536 | 0,709 | 0,502 | API |
+| `Qwen3-Embedding-0.6B` | 1024 | 0,684 | 0,485 | ok. 180 ms |
+
+Niezmierzony: Mistral `mistral-embed`. Darmowy tryb Mistrala nie obejmuje API (błąd 402, kod 2314), a pay-as-you-go wymaga przedpłaty.
+
+Qwen3-4B prowadzi: poza pierwszą dziesiątką zostaje mu 5 przypadków, Voyage 8, pozostałym modelom 15–26. Voyage jest najlepszy z modeli z API i nie wymaga osobnego serwisu, bo embedding pytania aplikacja może pobrać prosto z .NET. Najtrudniejsze dla wszystkich modeli są pytania potoczne o przepisy KC (przedawnienie, odsetki maksymalne, wyzysk, zadatek). Wady Qwen3-4B: jedno pytanie na procesorze trwa ok. 1,2 s, a wektory mają 2560 wymiarów, więc indeks w pgvector trzeba by założyć na `halfvec`. Sposób liczenia pytań na serwerze rozstrzyga ADR-0012 (krok 3).

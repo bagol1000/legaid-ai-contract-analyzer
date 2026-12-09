@@ -11,12 +11,13 @@ Ustalone:
 - Model embeddingów wybieramy testem (krok 2); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać.
 
 Kroki:
-1. **Zestaw testowy wyszukiwania**: 40–60 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). Propozycję przygotowuje Claude, przepisy sprawdza zespół. Przyda się też później w ewaluacji RAG.
+1. **Zestaw testowy wyszukiwania** (przygotowany, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
 2. **Test modeli embeddingów** (skrypt w `tools/`, sama wyszukiwarka bez LLM i bez Postgresa): recall@10 i MRR na zestawie z kroku 1. Kandydaci:
    - z API: OpenAI `text-embedding-3-small` i `text-embedding-3-large`, Jina `jina-embeddings-v3`, Mistral `mistral-embed`, Voyage `voyage-4`,
-   - otwarte: `stella-pl-retrieval` (wersja 8k, czyta długie teksty) i `Qwen3-Embedding` (0.6B na procesorze, 8B tylko z kartą graficzną ok. 16 GB).
+   - otwarte, liczone na RTX 5060 (8 GB) jednego z członków zespołu: `stella-pl-retrieval` (wersja 8k, czyta długie teksty), `Qwen3-Embedding-0.6B` i `Qwen3-Embedding-4B` (8-bit). `Qwen3-Embedding-8B` odpada, bo nie mieści się w 8 GB.
    Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
-   Przed testem: sprawdzić, czy serwer z bazą albo któryś komputer ma kartę graficzną NVIDIA (ile GB), i założyć konta z kluczami API w Jina, Mistral i Voyage.
+   Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
+   Przed testem: założyć konta z kluczami API w Jina, Mistral i Voyage (OpenAI już jest).
 3. **ADR-0012**: pgvector, wyszukiwanie hybrydowe z RRF, wybrany model embeddingów, brak trybu zapasowego.
 4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding` (wymiar wybranego modelu; powyżej 2000 wymiarów indeks tylko na `halfvec` albo bez indeksu, co przy kilku tysiącach rekordów wystarcza), nazwa modelu, kolumna pełnotekstowa (konfiguracja `simple`, Postgres nie ma polskiego słownika).
 5. **Ładowanie bazy**: krok w narzędziu, który liczy embeddingi i zapisuje rekordy do Postgresa, przeliczając tylko zmienione.
