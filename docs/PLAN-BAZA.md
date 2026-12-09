@@ -26,7 +26,7 @@ Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł p
 
 Później, gdy RAG działa na co dzień: **automatyczne monitorowanie zmian w prawie**, działające samo, bez ręcznego uruchamiania. Zadanie według harmonogramu (np. codziennie; cron na serwerze z bazą albo GitHub Actions) w trybie „tylko sprawdź” pyta API Sejmu o nowelizacje i nowe teksty jednolite aktów z `acts.json` i zgłasza je (zgłoszenie na GitHubie albo mail); w wersji pełnej przebudowuje bazę i otwiera PR z diffem przepisów.
 
-Przed tym wszystkim: PR z gałęzi `baza-przepisow-i-brzmienia` (narzędzie, baza, brzmienia, dokumentacja) czeka na założenie i przegląd.
+Przed tym wszystkim: PR z gałęzi `baza-przepisow-i-brzmienia` (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń z ADR-0011, zmiany w czacie, skille, dokumentacja) czeka na założenie i przegląd.
 
 ## 1. Źródła
 
