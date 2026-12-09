@@ -12,6 +12,43 @@ static class Checks
     public static List<string> MissingLabels(string text, IEnumerable<string> expected) =>
         expected.Where(label => !ContainsLabel(text, label)).ToList();
 
+    // Etykieta w tekście: akt (KC, KP… albo „Ustawa …”, „Rozporządzenie …”), potem „art.” albo „§” i numer.
+    // „KC art. 484 § 2” daje „KC art. 484”, a „Ustawa o ochronie praw lokatorów, art. 6” daje etykietę bez przecinka.
+    private static readonly Regex CitedLabel = new(
+        @"(?<act>K[A-Z]{1,2}|(?:Ustawa|Rozporządzenie) [^\[\],;]+?),? (?<unit>art\.|§) (?<num>\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*)");
+
+    public static List<string> CitedLabels(IEnumerable<string> texts) =>
+        texts.SelectMany(t => CitedLabel.Matches(t))
+            .Select(m => $"{m.Groups["act"].Value} {m.Groups["unit"].Value} {m.Groups["num"].Value}")
+            .Distinct()
+            .ToList();
+
+    // Agent czatu oznacza powołania w nawiasach kwadratowych, np. [KC art. 484].
+    public static IEnumerable<string> Bracketed(string answer) =>
+        Regex.Matches(answer, @"\[([^\[\]]+)\]").Select(m => m.Groups[1].Value);
+
+    // Etykiety przepisów z przepisy.txt, według tej samej reguły co KnowledgeFileParser w API:
+    // wiersz „Ustawa z dnia … r. Kodeks cywilny” daje „KC”, „… r. o ochronie praw lokatorów, …” daje „Ustawa o ochronie praw lokatorów”.
+    public static HashSet<string> KnowledgeLabels(IEnumerable<string> lines)
+    {
+        HashSet<string> labels = [];
+        var act = "";
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("Ustawa z dnia"))
+            {
+                var name = line[(line.IndexOf(" r. ") + 4)..].Split(',')[0];
+                act = name.StartsWith("Kodeks ") ? "K" + char.ToUpper(name[7]) : "Ustawa " + name;
+            }
+            else if (Regex.Match(line, @"^Art\. (\S+?)\.") is { Success: true } article)
+            {
+                labels.Add($"{act} art. {article.Groups[1].Value}");
+            }
+        }
+
+        return labels;
+    }
+
     // Zwraca dane zdarzenia "report"; zdarzenie "error" kończy się wyjątkiem, "progress" jest pomijane.
     public static async Task<JsonElement> ReadReportAsync(Stream stream, CancellationToken cancellationToken)
     {
