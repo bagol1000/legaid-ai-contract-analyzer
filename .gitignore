@@ -1,6 +1,7 @@
 # Ignoruj wszystko w katalogu głównym poza plikami projektu
 /*
 !/.gitignore
+!/.gitattributes
 !/LegAid.slnx
 !/README.md
 !/docs/
