@@ -85,7 +85,7 @@ Te same zapytania są w `src/LegAid.Api/LegAid.Api.http`, można je też puszcza
 
 ### 7. Analiza umowy z pliku
 
-W czacie klikamy spinacz i wybieramy `samples/umowa-najmu.pdf` (albo `.docx`). Czat pokazuje kolejne etapy, a po około minucie raport. Najpierw pokazujemy linię „Przed analizą ukryto…” i znaczniki [OSOBA_1] w streszczeniu: do modelu nie trafiły żadne dane osobowe. Potem ryzyka: kara umowna za czynsz (art. 483 KC), bezzwrotna kaucja (art. 6) i wypowiedzenie w każdym czasie (art. 11 ustawy o lokatorach). Na koniec dopytujemy „a co z § 8?”.
+W czacie klikamy spinacz albo przeciągamy `samples/umowa-najmu.pdf` (albo `.docx`) na stronę. Plik pojawia się nad polem tekstowym; można dopisać pytanie, np. „Czy mogę to podpisać?”, i wysyłamy. Czat pokazuje kolejne etapy, a po około minucie raport. Najpierw pokazujemy linię „Przed analizą ukryto…” i znaczniki [OSOBA_1] w streszczeniu: do modelu nie trafiły żadne dane osobowe. Potem ryzyka: kara umowna za czynsz (art. 483 KC), bezzwrotna kaucja (art. 6) i wypowiedzenie w każdym czasie (art. 11 ustawy o lokatorach). Jeśli dopisaliśmy pytanie, pod raportem pojawia się odpowiedź na nie. Najechanie myszką (albo kliknięcie) na etykietę przepisu w odpowiedzi pokazuje jego treść z bazy. Na koniec dopytujemy „a co z § 8?”.
 
 ## Testy i ewaluacja
 

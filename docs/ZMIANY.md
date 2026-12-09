@@ -102,9 +102,10 @@ Na tym etapie można je zostawić, ale warto o nich wiedzieć przy pokazie:
 
 ## Poza zakresem wczesnego demo
 
-Plany z `Wizja.md`, na razie niezrobione:
+Plany z `Wizja.md`:
 
-- narzędzia dla modelu (function calling),
-- generowanie poprawionej wersji umowy,
-- pełne teksty ustaw i wyszukiwanie przez embeddingi,
-- sprawdzanie w kodzie, czy powołane przepisy są w bazie.
+- narzędzia dla modelu (function calling): zrobione dla obliczeń (ADR-0011),
+- **poprawiona umowa wysyłana użytkownikowi**: po analizie użytkownik dostaje swoją umowę z naniesionymi proponowanymi brzmieniami z raportu, np. jako DOCX do pobrania z czatu albo mailem (sposób dostarczenia do ustalenia). Analiza działa na tekście bez danych osobowych, więc do poprawionej umowy trzeba z powrotem wstawić prawdziwe dane, a zmiany oznaczyć (np. jako śledzone zmiany w DOCX), żeby było widać, co poprawiono,
+- pełne teksty ustaw i wyszukiwanie przez embeddingi: w toku (`PLAN-BAZA.md`),
+- sprawdzanie w kodzie, czy powołane przepisy są w bazie,
+- automatyczne monitorowanie zmian w prawie przez API Sejmu (`PLAN-BAZA.md`).
