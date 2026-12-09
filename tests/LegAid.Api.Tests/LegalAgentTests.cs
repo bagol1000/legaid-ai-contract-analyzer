@@ -9,7 +9,7 @@ public class LegalAgentTests
     private readonly FakeChatClient _chat = new(_ => "Odpowiedź modelu");
 
     private LegalAgent CreateAgent(bool knowledgeEnabled = true) =>
-        new(_chat, TestAgents.Messages(knowledgeEnabled), new FakeAnonymizer(), NullLogger<LegalAgent>.Instance);
+        new(_chat, TestAgents.Messages(knowledgeEnabled), new FakeAnonymizer(), TestAgents.Tools, NullLogger<LegalAgent>.Instance);
 
     [Fact]
     public async Task SendsInstructionsKnowledgeHistoryAndMessage()
@@ -24,6 +24,17 @@ public class LegalAgentTests
         Assert.StartsWith("Dzisiejsza data: 22 listopada 2026 r.", messages[2].Text);
         Assert.Equal("a co z § 7?", messages[^1].Text);
         Assert.Equal("Odpowiedź modelu", answer.Text);
+    }
+
+    [Fact]
+    public async Task GivesModelCalculationTools()
+    {
+        await CreateAgent().AskAsync("pytanie");
+
+        var tools = Assert.Single(_chat.Options)!.Tools!;
+        Assert.Equal(
+            ["oblicz_przedawnienie", "oblicz_okres_wypowiedzenia", "sprawdz_minimalne_wynagrodzenie", "sprawdz_minimalna_stawke_godzinowa"],
+            tools.Select(t => t.Name));
     }
 
     [Fact]

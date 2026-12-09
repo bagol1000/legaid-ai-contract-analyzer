@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using LegAid.Api.Abstractions;
 using LegAid.Api.Logic.Prompts;
+using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
 
@@ -10,6 +11,7 @@ public sealed class LegalAgent(
     IChatClient chatClient,
     AgentMessages agentMessages,
     IAnonymizer anonymizer,
+    LegalTools tools,
     ILogger<LegalAgent> logger) : ILegalAgent
 {
     // Ostatnie wiadomości rozmowy, które dostaje model; starsze pomijamy, żeby nie rósł koszt.
@@ -20,7 +22,7 @@ public sealed class LegalAgent(
         IReadOnlyList<ChatTurn>? history = null,
         CancellationToken cancellationToken = default)
     {
-        var response = await chatClient.GetResponseAsync(BuildMessages(message, history), new ChatOptions(), cancellationToken);
+        var response = await chatClient.GetResponseAsync(BuildMessages(message, history), Options(), cancellationToken);
 
         LogUsage(response);
 
@@ -34,7 +36,7 @@ public sealed class LegalAgent(
     {
         List<ChatResponseUpdate> updates = [];
 
-        await foreach (var update in chatClient.GetStreamingResponseAsync(BuildMessages(message, history), new ChatOptions(), cancellationToken))
+        await foreach (var update in chatClient.GetStreamingResponseAsync(BuildMessages(message, history), Options(), cancellationToken))
         {
             updates.Add(update);
 
@@ -46,6 +48,9 @@ public sealed class LegalAgent(
 
         LogUsage(updates.ToChatResponse());
     }
+
+    // Narzędzia do obliczeń; wywołuje je model, a UseFunctionInvocation w Program.cs wykonuje i odsyła wynik.
+    private ChatOptions Options() => new() { Tools = tools.All };
 
     private List<ChatMessage> BuildMessages(string message, IReadOnlyList<ChatTurn>? history)
     {

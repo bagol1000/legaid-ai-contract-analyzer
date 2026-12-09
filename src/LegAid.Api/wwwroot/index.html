@@ -109,7 +109,30 @@
     background: var(--seal-soft);
     color: var(--seal);
     font: 500 12.5px/1.65 var(--sans);
+    cursor: help;
   }
+  .cite:hover, .cite:focus-visible { outline: 1px solid var(--seal); outline-offset: 1px; }
+
+  /* Podgląd treści przepisu po najechaniu albo kliknięciu etykiety; długi tekst przewija się w okienku. */
+  .cite-pop {
+    position: fixed;
+    z-index: 20;
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(340px, 60vh);
+    overflow-y: auto;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--sheet);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .14);
+    font: 400 14px/1.55 var(--sans);
+  }
+  .cite-pop[hidden] { display: none; }
+  .cite-pop h4 { margin: 0 0 6px; color: var(--seal); font: 600 13px/1.4 var(--sans); }
+  .cite-pop p { margin: 0 0 8px; }
+  .cite-pop p:last-child { margin-bottom: 0; }
+  .cite-pop .missing { color: var(--muted); }
+  .cite-pop hr { margin: 10px 0; border: 0; border-top: 1px solid var(--rule); }
 
   .wait { display: flex; align-items: center; gap: 10px; color: var(--muted); font: 400 14px/1.5 var(--sans); }
   .wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--seal); animation: pulse 1.2s ease-in-out infinite; }
@@ -174,6 +197,51 @@
   .attach svg, .user .file svg { width: 18px; height: 18px; }
 
   .user .file { display: flex; align-items: center; gap: 8px; }
+  .user .file + p { margin: 6px 0 0; }
+
+  /* Wybrany plik czeka nad polem tekstowym, aż użytkownik dopisze pytanie i wyśle. */
+  .pending { display: flex; margin-bottom: 8px; }
+  .pending[hidden] { display: none; }
+  .pending span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--paper);
+    font: 400 13.5px/1.4 var(--sans);
+  }
+  .pending svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+  .pending b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .pending button {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1;
+  }
+  .pending button:hover { color: var(--seal); opacity: 1; }
+
+  /* Plik przeciągany nad stronę: cała strona przyjmuje upuszczenie. */
+  .drop {
+    position: fixed;
+    inset: 12px;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--seal);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    color: var(--seal);
+    font: 500 18px/1.4 var(--sans);
+    pointer-events: none;
+  }
+  .drop[hidden] { display: none; }
 
   /* Raport z analizy umowy. Kolor poziomu ryzyka idzie przez --level, ustawiane klasą level-*. */
   .level-high { --level: var(--high); --level-soft: var(--high-soft); }
@@ -218,8 +286,6 @@
   .risk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
   .clause { font-size: 19px; font-weight: 600; }
   .bot .risk p { margin: 0 0 .75em; }
-  .basis { margin: 0 0 10px; line-height: 2; }
-  .basis .cite { margin-right: 4px; }
   .bot .fix p {
     margin: 2px 0 0;
     padding: 8px 12px;
@@ -263,7 +329,7 @@
       <div class="empty" id="empty">
         <span class="big" aria-hidden="true">§</span>
         <h1>Co chcesz sprawdzić?</h1>
-        <p>Zadaj pytanie prawne, wklej fragment umowy albo wgraj całą umowę w PDF lub DOCX. Wskażę ryzykowne zapisy i przepisy, które ich dotyczą, a dane osobowe usunę przed analizą.</p>
+        <p>Zadaj pytanie prawne, wklej fragment umowy albo wgraj całą umowę w PDF lub DOCX (spinacz albo przeciągnięcie pliku). Wskażę ryzykowne zapisy i przepisy, które ich dotyczą, a dane osobowe usunę przed analizą.</p>
       </div>
     </div>
   </main>
@@ -271,6 +337,7 @@
   <footer>
     <div class="column">
       <div class="examples" id="examples" role="group" aria-label="Przykładowe pytania"></div>
+      <div class="pending" id="pending" hidden></div>
       <form id="form">
         <input id="file" type="file" accept=".pdf,.docx" hidden>
         <button id="attach" class="attach" type="button" aria-label="Wgraj umowę (PDF lub DOCX)" title="Wgraj umowę (PDF lub DOCX)">
@@ -282,6 +349,8 @@
       <p class="note">Odpowiedzi tworzy AI i mogą zawierać błędy. To nie jest porada prawna.</p>
     </div>
   </footer>
+  <div class="drop" id="drop" hidden>Upuść umowę (PDF lub DOCX)</div>
+  <div class="cite-pop" id="citePop" role="tooltip" hidden></div>
 
 <script>
   const log = document.getElementById("log");
@@ -291,6 +360,9 @@
   const send = document.getElementById("send");
   const attach = document.getElementById("attach");
   const fileInput = document.getElementById("file");
+  const pending = document.getElementById("pending");
+  const drop = document.getElementById("drop");
+  const placeholder = input.placeholder;
 
   // Pytania z pokazu (docs/DEMO.md): kliknięcie wpisuje tekst do pola, wysyła się go ręcznie.
   const examples = [
@@ -306,6 +378,8 @@
   // Pamięć rozmowy: wysyłana z każdym pytaniem, znika po odświeżeniu strony.
   const conversation = [];
   let busy = false;
+  // Umowa wybrana spinaczem albo przeciągnięciem; wysyła się dopiero razem z wiadomością.
+  let pendingFile = null;
 
   const escapeHtml = text => text
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -313,7 +387,7 @@
   // Tekst modelu jest najpierw escapowany, więc nie może wstrzyknąć HTML na stronę.
   function inline(text) {
     return escapeHtml(text)
-      .replace(/\[([^\[\]]*\bart\.[^\[\]]*)\]/g, (_, label) => `<span class="cite">${label.replace(/\*/g, "")}</span>`)
+      .replace(/\[([^\[\]]*\bart\.[^\[\]]*)\]/g, (_, label) => `<span class="cite" tabindex="0">${label.replace(/\*/g, "")}</span>`)
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
   }
@@ -371,14 +445,21 @@
 
   const fileIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg>';
 
-  function addUser(text, isFile = false) {
+  function addUser(text, fileName = null) {
     add("user", element => {
       const bubble = document.createElement("div");
-      if (isFile) {
-        bubble.className = "file";
-        bubble.innerHTML = fileIcon;
+      if (fileName) {
+        const file = document.createElement("span");
+        file.className = "file";
+        file.innerHTML = fileIcon;
+        file.append(fileName);
+        bubble.append(file);
       }
-      bubble.append(text);
+      if (text) {
+        const paragraph = document.createElement(fileName ? "p" : "span");
+        paragraph.textContent = text;
+        bubble.append(paragraph);
+      }
       element.append(bubble);
     });
   }
@@ -465,13 +546,24 @@
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const message = input.value.trim();
-    if (!message || busy) return;
+    if (busy || (!message && !pendingFile)) return;
 
-    setBusy(true);
     input.value = "";
     resize();
+    if (pendingFile) {
+      const file = pendingFile;
+      setPendingFile(null);
+      await analyzeFile(file, message);
+    } else {
+      await chat(message);
+    }
+  });
+
+  // Pytanie w czacie. echo = false, gdy pytanie jest już w dymku z umową (dopisane do wgranego pliku).
+  async function chat(message, { echo = true } = {}) {
+    setBusy(true);
     document.querySelector(".error")?.remove();
-    addUser(message);
+    if (echo) addUser(message);
     const waiting = addWaiting("Analizuję…");
     let bot = null;
     let frame = 0;
@@ -498,7 +590,7 @@
     } catch (error) {
       cancelAnimationFrame(frame);
       if (bot) bot.remove(); else waiting.stop();
-      log.lastElementChild?.remove();
+      if (echo) log.lastElementChild?.remove();
       input.value = message;
       resize();
       showError(error.name === "TimeoutError"
@@ -508,7 +600,7 @@
       setBusy(false);
       input.focus();
     }
-  });
+  }
 
   // ---- Analiza wgranej umowy ----
 
@@ -567,8 +659,6 @@
           <span class="pill">${levels[risk.level].label}</span>
         </div>
         <p>${lines(risk.problem)}</p>
-        ${risk.legalBasis.length ? `<div class="basis"><span class="label">Podstawa prawna</span>${risk.legalBasis
-          .map(basis => `<span class="cite">${escapeHtml(basis)}</span>`).join("")}</div>` : ""}
         <div class="fix"><span class="label">Proponowane brzmienie</span><p>${lines(risk.suggestion)}</p></div>
       </article>`).join("");
 
@@ -600,11 +690,13 @@
     ].filter(Boolean).join("\n\n");
   }
 
-  async function analyzeFile(file) {
+  // Analiza umowy, a potem, jeśli użytkownik coś dopisał, odpowiedź czatu na to pytanie (z raportem w pamięci rozmowy).
+  async function analyzeFile(file, prompt = "") {
     setBusy(true);
     document.querySelector(".error")?.remove();
-    addUser(file.name, true);
+    addUser(prompt, file.name);
     const waiting = addWaiting("Wysyłam plik…");
+    let analyzed = false;
 
     try {
       const body = new FormData();
@@ -629,9 +721,14 @@
       conversation.push(
         { role: "user", text: `Umowa do analizy (dane osobowe zostały usunięte):\n\n${report.anonymizedText}` },
         { role: "assistant", text: reportToText(report) });
+      analyzed = true;
     } catch (error) {
       waiting.stop();
       log.lastElementChild?.remove();
+      // Plik i pytanie wracają do pola, żeby można było spróbować ponownie.
+      setPendingFile(file);
+      input.value = prompt;
+      resize();
       showError(error.name === "TimeoutError" ? "Analiza trwa zbyt długo. Spróbuj ponownie."
         : error.visible ? error.message
         : "Nie udało się przeanalizować umowy. Szczegóły są w konsoli serwera.");
@@ -639,13 +736,77 @@
       setBusy(false);
       input.focus();
     }
+
+    if (analyzed && prompt) await chat(prompt, { echo: false });
+  }
+
+  // ---- Wybór pliku: spinacz albo przeciągnięcie ----
+
+  const acceptedFile = file => /\.(pdf|docx)$/i.test(file.name);
+
+  function setPendingFile(file) {
+    pendingFile = file;
+    pending.hidden = !file;
+    pending.innerHTML = "";
+    input.placeholder = file ? "Dopisz pytanie do umowy albo wyślij bez pytania…" : placeholder;
+    if (!file) return;
+
+    const chip = document.createElement("span");
+    chip.innerHTML = fileIcon;
+    const name = document.createElement("b");
+    name.textContent = file.name;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Usuń plik ${file.name}`);
+    remove.addEventListener("click", () => { setPendingFile(null); input.focus(); });
+    chip.append(name, remove);
+    pending.append(chip);
+  }
+
+  function chooseFile(file) {
+    if (!file) return;
+    document.querySelector(".error")?.remove();
+    if (!acceptedFile(file)) {
+      showError("Obsługiwane są tylko pliki PDF i DOCX.");
+      return;
+    }
+    setPendingFile(file);
+    input.focus();
   }
 
   attach.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => {
     const [file] = fileInput.files;
     fileInput.value = "";
-    if (file && !busy) analyzeFile(file);
+    chooseFile(file);
+  });
+
+  // Licznik wejść, bo dragenter/dragleave przychodzą też przy przechodzeniu nad elementami wewnątrz strony.
+  let dragDepth = 0;
+  const hasFiles = event => [...event.dataTransfer.types].includes("Files");
+  window.addEventListener("dragenter", event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth++;
+    drop.hidden = false;
+  });
+  window.addEventListener("dragover", event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("dragleave", event => {
+    if (!hasFiles(event)) return;
+    if (--dragDepth <= 0) { dragDepth = 0; drop.hidden = true; }
+  });
+  // Bez preventDefault przeglądarka otworzyłaby upuszczony plik zamiast strony.
+  window.addEventListener("drop", event => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth = 0;
+    drop.hidden = true;
+    chooseFile(event.dataTransfer.files[0]);
   });
 
   for (const [label, text] of examples) {
@@ -659,6 +820,88 @@
     });
     document.getElementById("examples").append(button);
   }
+
+  // ---- Podgląd przepisu: najechanie (albo kliknięcie, dotknięcie, Tab) na etykietę pokazuje jego treść z bazy ----
+
+  const citePop = document.getElementById("citePop");
+  const articles = new Map();
+  let citeTarget = null;
+  let showTimer = 0;
+  let hideTimer = 0;
+
+  // Odpowiedź serwera zapamiętujemy, żeby kolejne najechanie nie pytało drugi raz; błąd sieci nie zostaje w pamięci.
+  function fetchArticle(label) {
+    if (!articles.has(label)) {
+      articles.set(label, fetch(`/api/knowledge?label=${encodeURIComponent(label)}`)
+        .then(response => response.ok ? response.json() : null)
+        .catch(() => { articles.delete(label); return null; }));
+    }
+    return articles.get(label);
+  }
+
+  // Pod etykietą, a gdy brakuje miejsca na dole ekranu, nad nią; zawsze w granicach okna.
+  function placeArticle(cite) {
+    const rect = cite.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = citePop;
+    const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+    const fitsBelow = rect.bottom + 6 + height <= window.innerHeight - 8;
+    const top = fitsBelow || rect.top - height - 6 < 8 ? rect.bottom + 6 : rect.top - height - 6;
+    citePop.style.left = `${left}px`;
+    citePop.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+  }
+
+  async function showArticle(cite) {
+    clearTimeout(hideTimer);
+    if (citeTarget === cite && !citePop.hidden) return;
+    citeTarget = cite;
+    const label = cite.textContent.trim();
+    citePop.innerHTML = `<h4>${escapeHtml(label)}</h4><p class="missing">Wczytuję treść przepisu…</p>`;
+    citePop.hidden = false;
+    citePop.scrollTop = 0;
+    placeArticle(cite);
+
+    const article = await fetchArticle(label);
+    if (citeTarget !== cite) return;
+    citePop.innerHTML = article
+      ? `<h4>${escapeHtml(article.label)}</h4>` + article.texts
+          .map(text => `<p>${text.split(/\r?\n/).map(escapeHtml).join("<br>")}</p>`).join("<hr>")
+      : `<h4>${escapeHtml(label)}</h4><p class="missing">Brak treści tego przepisu w bazie.</p>`;
+    placeArticle(cite);
+  }
+
+  function hideArticle() {
+    clearTimeout(showTimer);
+    clearTimeout(hideTimer);
+    citePop.hidden = true;
+    citeTarget = null;
+  }
+
+  // Krótkie opóźnienia: przejechanie myszką nad etykietą nie otwiera okienka, a przejście z etykiety
+  // na okienko (żeby przewinąć długi tekst) go nie zamyka.
+  const hideArticleSoon = () => { clearTimeout(showTimer); hideTimer = setTimeout(hideArticle, 250); };
+
+  log.addEventListener("mouseover", event => {
+    const cite = event.target.closest(".cite");
+    if (!cite) return;
+    clearTimeout(showTimer);
+    showTimer = setTimeout(() => showArticle(cite), 300);
+  });
+  log.addEventListener("mouseout", event => {
+    if (event.target.closest(".cite") && !event.relatedTarget?.closest?.(".cite")) hideArticleSoon();
+  });
+  log.addEventListener("click", event => {
+    const cite = event.target.closest(".cite");
+    if (!cite) return;
+    if (citeTarget === cite && !citePop.hidden) hideArticle(); else showArticle(cite);
+  });
+  log.addEventListener("focusin", event => { if (event.target.matches(".cite")) showArticle(event.target); });
+  log.addEventListener("focusout", event => { if (event.target.matches(".cite")) hideArticleSoon(); });
+  citePop.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+  citePop.addEventListener("mouseleave", hideArticleSoon);
+  document.addEventListener("click", event => { if (!event.target.closest(".cite, .cite-pop")) hideArticle(); });
+  document.addEventListener("keydown", event => { if (event.key === "Escape") hideArticle(); });
+  scroller.addEventListener("scroll", hideArticle);
+  window.addEventListener("resize", hideArticle);
 
   input.addEventListener("input", resize);
   input.addEventListener("keydown", event => {

@@ -24,18 +24,24 @@ public static class LegalAgentPrompts
         - powołuj konkretne przepisy (akt, artykuł, paragraf), tylko jeśli masz pewność,
         - jeśli czegoś nie wiesz lub stan prawny może być nieaktualny, powiedz to wprost,
         - nie wymyślaj przepisów ani orzeczeń,
+        - terminy (przedawnienie, okres wypowiedzenia) i porównania z minimalnym wynagrodzeniem licz narzędziami,
+          nie samodzielnie; podaj wynik narzędzia i przepisy, które zwróciło,
         - na końcu dodaj krótką uwagę, że odpowiedź nie stanowi porady prawnej.
 
         Odpowiadaj po polsku, rzeczowo i zwięźle.
         """;
 
+    // TODO(RAG, ADR-0012): wyjątek „wyniki narzędzi i przepisy, które narzędzie wskazało” istnieje tylko dlatego, że mała baza
+    // (przepisy.txt) nie ma rozporządzeń o minimalnym wynagrodzeniu ani KP art. 30 i 36. Gdy agenci dostaną przepisy z dużej
+    // bazy, usuń go stąd i z ContractAnalysisPrompts (Reviewer, Verifier); zostaje tylko reguła „licz narzędziami”.
     // Tylko przy włączonej bazie; bez niej agent odpowiada z wiedzy modelu.
     private const string KnowledgeRules = """
         Poniższe przepisy z bazy są jedynym źródłem Twojej wiedzy o prawie:
         - każde stwierdzenie o prawie opieraj wyłącznie na nich, oznacz je etykietą,
           np. [KC art. 484], i streść własnymi słowami zamiast przepisywać,
         - nie korzystaj z własnej wiedzy prawniczej: nie podawaj przepisów, terminów,
-          kwot, orzeczeń ani zasad, których nie ma w bazie,
+          kwot, orzeczeń ani zasad, których nie ma w bazie; wyjątkiem są wyniki narzędzi
+          i przepisy, które narzędzie wskazało,
         - jeśli baza nie obejmuje pytania albo jego części, napisz przy tej części:
           „Nie mam informacji na ten temat.” i nie zgaduj odpowiedzi,
         - w odpowiedzi nigdy nie wspominaj o bazie ani o tym, skąd masz przepisy: nie używaj słów
