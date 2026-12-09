@@ -10,6 +10,10 @@
 !/samples/
 !/tools/
 !/knowledge/
+# Z .claude/ tylko skille dla Claude Code; ustawienia lokalne zostają poza repo.
+!/.claude/
+/.claude/*
+!/.claude/skills/
 
 # Build
 bin/
