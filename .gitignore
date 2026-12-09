@@ -7,6 +7,8 @@
 !/src/
 !/tests/
 !/samples/
+!/tools/
+!/knowledge/
 
 # Build
 bin/
@@ -18,6 +20,8 @@ x86/
 [Ll]og/
 [Ll]ogs/
 TestResults/
+# Pobrane akty (KnowledgeBuilder)
+cache/
 *.nupkg
 *.snupkg
 
