@@ -8,7 +8,6 @@ Co było na początku, co zmieniliśmy i co warto jeszcze zrobić na obecnym eta
 - Model `gpt-5-nano`.
 - Każde pytanie było osobne, bez pamięci rozmowy.
 - Baza wiedzy to 19 artykułów w `Knowledge/przepisy.txt`, wyszukiwanie działa lokalnie.
-- Na komputerach z włączonym Smart App Control `dotnet run` kończył się błędem, bo Windows blokował niepodpisany `LegAid.Api.exe`.
 
 ## Co zostało zmienione
 
@@ -36,10 +35,6 @@ Czat pokazuje czas oczekiwania, formatuje odpowiedzi i wyróżnia powołania na 
 | Tokeny wyjścia | 4490–8628 | 486–1568 |
 | Art. 483 KC przy karze za czynsz | Pominięty | Użyty poprawnie |
 | Art. 385³ pkt 23 przy sądzie klubu | Pominięty | Użyty poprawnie |
-
-### Uruchamianie
-
-W `LegAid.Api.csproj` dodane jest `<UseAppHost>false</UseAppHost>`. Projekt nie tworzy już pliku `.exe`, więc `dotnet run` działa także przy włączonym Smart App Control.
 
 ### Cała baza zamiast wyszukiwania
 
@@ -91,8 +86,6 @@ Przed wysłaniem do modelu usuwamy dane osobowe, w umowach i w wiadomościach z 
 
 ### Przed pokazem
 
-- [ ] Przejść wszystkie pytania z demo w przeglądarce i zapisać dobre odpowiedzi na wypadek braku sieci.
-- [ ] Sprawdzić koszt `gpt-6-luna` na koncie OpenAI.
 - [x] Sprawdzić wygląd czatu w trybie ciemnym.
 
 ## Znane ograniczenia

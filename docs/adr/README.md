@@ -13,6 +13,8 @@ Każda ważna decyzja ma osobny plik. Dlaczego tak, opisuje [ADR-0000](0000-zapi
 | [0006](0006-streamowanie-przez-sse.md) | Streamowanie odpowiedzi przez Server-Sent Events | Zaakceptowana |
 | [0007](0007-anonimizacja-lokalna.md) | Anonimizacja lokalnie, regułami | Zaakceptowana |
 | [0008](0008-analiza-umowy-przez-kilku-agentow.md) | Analiza umowy przez kilku agentów sterowanych kodem | Zaakceptowana |
+| [0009](0009-brzmienie-wybiera-model.md) | Brzmienie przepisu wybiera model na podstawie dopisków z datami | Zaakceptowana |
+| [0010](0010-baza-z-tekstow-jednolitych-api-sejmu.md) | Baza przepisów budowana narzędziem offline z tekstów jednolitych API Sejmu | Zaakceptowana |
 
 ## Nowy ADR
 

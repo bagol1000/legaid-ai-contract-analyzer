@@ -10,8 +10,6 @@ dotnet user-secrets set "OpenAI:ApiKey" "sk-..."
 
 Albo tylko na bieżące okno: `$env:OpenAI__ApiKey = "sk-..."`.
 
-Dzień wcześniej puszczamy wszystkie zapytania z listy niżej i zapisujemy jedną dobrą odpowiedź, na wypadek gdyby na zajęciach nie było sieci.
-
 ## Na zajęciach
 
 1. Okno 1, serwer:
@@ -21,7 +19,7 @@ Dzień wcześniej puszczamy wszystkie zapytania z listy niżej i zapisujemy jedn
    dotnet run
    ```
 
-   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: wczytano 20 przepisów`.
+   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: wczytano 22 przepisów`.
 
 2. W przeglądarce otwieramy `http://localhost:5080`. Nad polem wpisywania są przyciski z pytaniami z listy niżej: kliknięcie wpisuje tekst, a wysyłamy go klawiszem Enter albo przyciskiem „Wyślij”. Czat pamięta rozmowę, więc po umowie najmu działa dopytanie „a co z § 7?” (też jest na przycisku). Odświeżenie strony zaczyna nową rozmowę.
 
@@ -97,13 +95,16 @@ Testy jednostkowe i całego API z udawanym modelem, bez sieci i kosztów:
 dotnet test tests\LegAid.Api.Tests
 ```
 
-Ewaluacja na prawdziwym modelu (kilka groszy, ok. 3 minuty), przy działającym serwerze w drugim oknie:
+Ewaluacja na prawdziwym modelu (kilka groszy, ok. 3 minuty), przy działającym serwerze w drugim oknie. Serwer uruchamiamy ze stałą datą, bo przypadek „Mobbing – nowe brzmienie” sprawdza, czy model bierze brzmienie KP art. 94³ od 5 listopada 2026 r. i wspomina o zmianie, a o zmianie mówi tylko przez 6 miesięcy:
 
 ```powershell
+# okno 1, serwer
+cd src\LegAid.Api; dotnet run -- --Clock:Today=2026-12-08
+# okno 2, ewaluacja, z katalogu repozytorium
 dotnet run --project tests\LegAid.Eval
 ```
 
-Wypisuje dla każdego pytania i umowy, które przepisy zostały powołane i czy w raporcie nie ma danych osobowych.
+Wypisuje dla każdego pytania i umowy, które przepisy zostały powołane, czy padła oczekiwana fraza, czy każda powołana etykieta istnieje w bazie i czy w raporcie nie ma danych osobowych. Wyniki zapisujemy w `EWALUACJA-WYNIKI.md`. Z datą sprzed 5 listopada 2026 r. (np. `--Clock:Today=2026-11-01`) można ręcznie sprawdzić, że model bierze stare brzmienie.
 
 ## Kod do pokazania
 
@@ -117,7 +118,7 @@ Wypisuje dla każdego pytania i umowy, które przepisy zostały powołane i czy 
 - `Logic/Prompts/LegalAgentPrompts.cs`: prompt
 - `Abstractions/IKnowledgeSource.cs`: interfejs źródła przepisów, z którego korzysta agent
 - `Infrastructure/Knowledge/FileKnowledgeSource.cs`: wczytuje przepisy z pliku i dzieli je na artykuły
-- `Infrastructure/Knowledge/przepisy.txt`: baza, 20 artykułów wyciętych z KC, KP i dwóch ustaw
+- `Infrastructure/Knowledge/przepisy.txt`: baza, 21 artykułów wyciętych z KC, KP i dwóch ustaw (KP art. 94³ w dwóch brzmieniach z datami)
 - `Program.cs`: skleja warstwy, rejestruje `IChatClient` (OpenAI) i bazę wiedzy, klucz spoza repo
 
 ## Jak coś nie działa

@@ -18,9 +18,10 @@ src/LegAid.Api/
 │   ├── IKnowledgeSource.cs    źródło przepisów
 │   └── ILegalAgent.cs
 ├── Logic/                 co system robi
-│   ├── AgentMessages.cs       wspólny początek rozmowy agentów: instrukcje + przepisy
+│   ├── AgentMessages.cs       wspólny początek rozmowy agentów: instrukcje + przepisy + dzisiejsza data
 │   ├── LegalAgent.cs          agent czatu
 │   ├── KnowledgeOptions.cs    włączanie i wyłączanie bazy
+│   ├── ClockOptions.cs        stała „dzisiejsza” data dla ewaluacji i pokazu (Clock:Today)
 │   ├── ContractAnalysis/      analiza umowy przez kilku agentów
 │   │   ├── ContractAnalyzer.cs    orkiestrator
 │   │   ├── ContractAnalystAgent.cs, ClauseReviewerAgent.cs, ReportVerifierAgent.cs
@@ -46,6 +47,8 @@ src/LegAid.Api/
 ```
 
 Testy są w `tests/LegAid.Api.Tests` (jednostkowe i całego API z udawanym modelem), a ewaluacja na prawdziwym modelu w `tests/LegAid.Eval`.
+
+Dużą bazę przepisów buduje osobne narzędzie w `tools/`, uruchamiane ręcznie: `LegAid.KnowledgeBuilder.Core` (PDF z API Sejmu → artykuły z dopiskami o brzmieniu, bez sieci) i `LegAid.KnowledgeBuilder` (pobieranie, zapis `knowledge/`). Testy: `tests/LegAid.KnowledgeBuilder.Tests`. API jeszcze z tej bazy nie korzysta. Plan: `PLAN-BAZA.md`, co zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
 
 ## Analiza umowy
 
