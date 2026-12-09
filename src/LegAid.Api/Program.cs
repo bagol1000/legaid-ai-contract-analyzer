@@ -45,11 +45,13 @@ builder.Services
     .UseLogging();
 
 builder.Services.Configure<KnowledgeOptions>(builder.Configuration.GetSection(KnowledgeOptions.SectionName));
+builder.Services.Configure<ClockOptions>(builder.Configuration.GetSection(ClockOptions.SectionName));
 builder.Services.AddSingleton<IKnowledgeSource>(
     new FileKnowledgeSource(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "Knowledge", "przepisy.txt")));
 
 builder.Services.AddSingleton<IAnonymizer, RegexAnonymizer>();
 builder.Services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AgentMessages>();
 
 builder.Services.AddScoped<ILegalAgent, LegalAgent>();

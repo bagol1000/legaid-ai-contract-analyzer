@@ -7,6 +7,8 @@ public static class ContractAnalysisPrompts
         Analizujesz umowę według prawa polskiego dla osoby, która ma ją podpisać i nie jest prawnikiem.
         Dane osobowe w umowie są zastąpione znacznikami, np. [OSOBA_1] albo [ADRES_2]. Przepisuj je bez zmian.
         Etykiety przepisów podawaj bez nawiasów, dokładnie tak jak w bazie, np. KC art. 483.
+        Umowę oceniaj według brzmienia przepisów obowiązującego dziś. Jeśli przepis ma dopisek z datą niedawnej albo przyszłej
+        zmiany (datę graniczną podaje ostatnia wiadomość), zawsze napisz o tej zmianie z datą w opisie problemu.
         Pisz po polsku, prostym językiem, zwięźle.
         """;
 

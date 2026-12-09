@@ -53,8 +53,19 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
         [new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej.")];
 }
 
+// Stała chwila, żeby testy nie zależały od dnia uruchomienia.
+internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => now.ToUniversalTime();
+}
+
 internal static class TestAgents
 {
-    public static AgentMessages Messages(bool knowledgeEnabled = true) =>
-        new(new FakeKnowledgeSource(), Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }));
+    public static readonly DateTimeOffset Now = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
+
+    public static AgentMessages Messages(bool knowledgeEnabled = true, DateTimeOffset? now = null, DateOnly? clockToday = null) =>
+        new(new FakeKnowledgeSource(),
+            Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }),
+            Options.Create(new ClockOptions { Today = clockToday }),
+            new FixedTimeProvider(now ?? Now));
 }

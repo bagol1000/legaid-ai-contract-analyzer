@@ -81,6 +81,32 @@ Art. 18. § 1. Postanowienia umów o pracę oraz innych aktów, na których pods
 § 2. Postanowienia umów i aktów, o których mowa w § 1, mniej korzystne dla pracownika niż przepisy prawa pracy są nieważne; zamiast nich stosuje się odpowiednie przepisy prawa pracy.
 § 3. Postanowienia umów o pracę i innych aktów, na podstawie których powstaje stosunek pracy, naruszające zasadę równego traktowania w zatrudnieniu są nieważne. Zamiast takich postanowień stosuje się odpowiednie przepisy prawa pracy, a w razie braku takich przepisów - postanowienia te należy zastąpić odpowiednimi postanowieniami nie mającymi charakteru dyskryminacyjnego.
 
+Art. 94³. [Brzmienie obowiązujące do 4 listopada 2026 r.] § 1. Pracodawca jest obowiązany przeciwdziałać mobbingowi.
+§ 2. Mobbing oznacza działania lub zachowania dotyczące pracownika lub skierowane przeciwko pracownikowi, polegające na uporczywym i długotrwałym nękaniu lub zastraszaniu pracownika, wywołujące u niego zaniżoną ocenę przydatności zawodowej, powodujące lub mające na celu poniżenie lub ośmieszenie pracownika, izolowanie go lub wyeliminowanie z zespołu współpracowników.
+§ 3. Pracownik, u którego mobbing wywołał rozstrój zdrowia, może dochodzić od pracodawcy odpowiedniej sumy tytułem zadośćuczynienia pieniężnego za doznaną krzywdę.
+§ 4. Pracownik, który doznał mobbingu lub wskutek mobbingu rozwiązał umowę o pracę, ma prawo dochodzić od pracodawcy odszkodowania w wysokości nieniższej niż minimalne wynagrodzenie za pracę, ustalane na podstawie odrębnych przepisów.
+§ 5. Oświadczenie pracownika o rozwiązaniu umowy o pracę powinno nastąpić na piśmie z podaniem przyczyny, o której mowa w § 2, uzasadniającej rozwiązanie umowy.
+
+Art. 94³. [Brzmienie obowiązujące od 5 listopada 2026 r.] § 1. Pracodawca jest obowiązany systematycznie przeciwdziałać mobbingowi w szczególności przez działania prewencyjne, wykrywanie mobbingu oraz właściwe reagowanie na mobbing, a także przez działania naprawcze i wsparcie osób dotkniętych mobbingiem.
+§ 2. Mobbing oznacza zachowania polegające na uporczywym nękaniu pracownika.
+§ 3. Uporczywość nękania polega na tym, że jest ono powtarzalne, nawracające lub stałe. Mobbingiem nie są zachowania incydentalne, choćby stanowiły naruszenie dóbr osobistych pracownika.
+§ 4. Przejawami mobbingu są – występujące samodzielnie lub łącznie – w szczególności:
+1) upokarzanie,
+2) uwłaczanie,
+3) zastraszanie,
+4) zaniżanie oceny przydatności zawodowej pracownika,
+5) nieuzasadniona krytyka, poniżanie lub ośmieszanie pracownika,
+6) utrudnianie funkcjonowania w środowisku pracy w zakresie możliwości osiągania efektów pracy, wykonywania zadań służbowych, wykorzystania posiadanych kompetencji, komunikacji ze współpracownikami lub dostępu do koniecznych informacji,
+7) izolowanie pracownika lub eliminowanie go z zespołu – gdy przyjmują postać uporczywego nękania.
+§ 5. Na zachowania, o których mowa w § 2 i 4, mogą składać się fizyczne, werbalne lub pozawerbalne elementy.
+§ 6. Za mobbing uważa się także nakazanie podejmowania wobec pracownika zachowań, o których mowa w § 2 i 4, lub zachęcanie do nich.
+§ 7. Za mobbing uważa się także zachowania wobec pracownika, o których mowa w § 2, 4 i 6, choćby ich celem nie było uporczywe nękanie.
+§ 8. Za mobbing uważa się zachowania wymienione w § 2, 4, 6 i 7, które pochodzą w szczególności od pracodawcy, przełożonego, osoby zajmującej równorzędne stanowisko, podwładnego, innego pracownika oraz osób wykonujących pracę na innej podstawie niż stosunek pracy – zarówno od pojedynczej osoby, jak i grupy osób.
+§ 9. Za mobbing nie mogą być uznane uzasadnione i wyrażone we właściwej formie zachowania wobec pracownika, w szczególności rozliczanie z powierzonej pracy lub jej krytyka.
+§ 10. Ocena, czy doszło do mobbingu, ma charakter zindywidualizowany i uwzględnia okoliczności konkretnego przypadku zarówno co do rodzaju zachowań wobec pracownika, jak i jego sytuacji.
+§ 11. Pracownik, który doznał mobbingu, ma prawo dochodzić od pracodawcy zadośćuczynienia w wysokości nieniższej niż sześciokrotność minimalnego wynagrodzenia za pracę, ustalanego na podstawie odrębnych przepisów, lub dochodzić odszkodowania od pracodawcy.
+§ 12. Pracodawca, który wypłacił pracownikowi zadośćuczynienie lub odszkodowanie z tytułu mobbingu, ma prawo dochodzić od osoby, od której pochodziły zachowania stanowiące mobbing, wyrównania poniesionej szkody w wysokości odpowiadającej stopniowi winy tej osoby i pracodawcy w powstaniu szkody.
+
 Art. 152. § 1. Pracownikowi przysługuje prawo do corocznego, nieprzerwanego, płatnego urlopu wypoczynkowego, zwanego dalej "urlopem".
 § 2. Pracownik nie może zrzec się prawa do urlopu.
 

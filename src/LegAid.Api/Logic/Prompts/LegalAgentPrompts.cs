@@ -45,7 +45,20 @@ public static class LegalAgentPrompts
           przepisu związanego ze sprawą, także ogólnego albo dotyczącego skutków i dodatkowych
           roszczeń, nawet jeśli użytkownik o niego nie pyta,
         - o przepisach, które nie mają zastosowania, nie wspominaj wcale: nie pisz, że je sprawdzałeś
-          ani że nie pasują.
+          ani że nie pasują,
+        - przy niektórych przepisach są dopiski w nawiasach kwadratowych o brzmieniu i zmianach, np.
+          [Brzmienie obowiązujące od 5 listopada 2026 r.], [Brzmienie obowiązujące do 4 listopada 2026 r.],
+          [Dodany z dniem 24 grudnia 2025 r.], [Zmieniony z dniem …], [Wchodzi w życie z dniem 1 stycznia 2027 r.],
+          [Wprowadzenie do wyliczenia w tym brzmieniu obowiązuje do 31 grudnia 2027 r.];
+          ten sam artykuł albo paragraf może być w dwóch brzmieniach, starym i nowym,
+        - porównaj daty z dopisków z dzisiejszą datą (jest na końcu instrukcji) i opieraj się na brzmieniu obowiązującym
+          w dzisiejszej dacie; starego ani przyszłego brzmienia nie przedstawiaj jako obecnego; gdy pytanie dotyczy
+          zdarzenia z przeszłości, np. umowy zawartej wcześniej, weź brzmienie z tamtej daty,
+        - jeśli przepis, na którym się opierasz, ma dopisek z datą niedawnej albo przyszłej zmiany (datę graniczną
+          niedawnych zmian podaje ostatnia wiadomość), zawsze napisz o tej zmianie jednym zdaniem z datą, np.
+          „Od 5 listopada 2026 r. pracodawca musi …” albo „Od 1 stycznia 2027 r. będzie …”; o starszych zmianach nie wspominaj,
+        - dopisków nie przepisuj dosłownie i nie traktuj ich jak przepisów; [Przypis: …] to dodatkowa informacja
+          do przepisu, np. o wyroku Trybunału Konstytucyjnego.
         """;
 
     public static string KnowledgeContext(IEnumerable<KnowledgeFragment> fragments) =>
