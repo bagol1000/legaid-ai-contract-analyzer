@@ -1,0 +1,662 @@
+[
+  {
+    "id": "kp-okres-probny-6-miesiecy",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Nowy pracodawca chce mnie zatrudnić najpierw na pół roku okresu próbnego. Czy może to być aż tak długo?",
+    "expected": ["KP art. 25"],
+    "why": "Art. 25 § 2: okres próbny nie dłuższy niż 3 miesiące."
+  },
+  {
+    "id": "kp-czwarta-umowa-na-czas-okreslony",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracuję w firmie od dwóch lat i właśnie dostałem do podpisu czwartą z rzędu umowę na czas określony. Czy to w porządku?",
+    "expected": ["KP art. 25¹"],
+    "why": "Art. 25¹ § 1 i 3: najwyżej trzy umowy na czas określony; czwarta to umowa na czas nieokreślony."
+  },
+  {
+    "id": "kp-okres-wypowiedzenia-4-lata",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracuję w tej samej firmie od czterech lat na umowie na czas nieokreślony. Ile wynosi mój okres wypowiedzenia?",
+    "expected": ["KP art. 36"],
+    "why": "Art. 36 § 1 pkt 3: 3 miesiące po co najmniej 3 latach zatrudnienia."
+  },
+  {
+    "id": "kp-wypowiedzenie-krotsze-niz-ustawowe",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 9. Każda ze stron może rozwiązać umowę z zachowaniem dwutygodniowego okresu wypowiedzenia, niezależnie od okresu zatrudnienia Pracownika.",
+    "expected": ["KP art. 36"],
+    "alsoRelevant": ["KP art. 18"],
+    "why": "Art. 36 § 1: okres wypowiedzenia zależy od stażu (2 tygodnie, 1 miesiąc, 3 miesiące); krótszy zapis jest mniej korzystny (art. 18)."
+  },
+  {
+    "id": "kp-koniec-okresu-wypowiedzenia",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Dostałem wypowiedzenie 10 marca, a okres wypowiedzenia wynosi miesiąc. Którego dnia dokładnie kończy się moja umowa?",
+    "expected": ["KP art. 30"],
+    "alsoRelevant": ["KP art. 36"],
+    "why": "Art. 30 § 2¹: okres liczony w miesiącach kończy się w ostatnim dniu miesiąca."
+  },
+  {
+    "id": "kp-kara-pieniezna-za-spoznienie",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 11. Za każde spóźnienie do pracy Pracodawca potrąci Pracownikowi z wynagrodzenia karę w wysokości 100 zł.",
+    "expected": ["KP art. 108"],
+    "alsoRelevant": ["KP art. 87"],
+    "why": "Art. 108: za spóźnienie (naruszenie porządku) tylko upomnienie lub nagana; kara pieniężna wyłącznie za przewinienia z § 2, w granicach § 3."
+  },
+  {
+    "id": "kp-zrzeczenie-sie-urlopu",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 6. Pracownik rezygnuje z prawa do urlopu wypoczynkowego w zamian za podwyższone wynagrodzenie zasadnicze.",
+    "expected": ["KP art. 152"],
+    "alsoRelevant": ["KP art. 18"],
+    "why": "Art. 152 § 2: pracownik nie może zrzec się prawa do urlopu."
+  },
+  {
+    "id": "kp-nadgodziny-bez-dodatku",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Szef każe mi zostawać po godzinach, ale płaci tylko zwykłą stawkę, bez żadnego dodatku. Czy tak można?",
+    "expected": ["KP art. 151¹"],
+    "why": "Art. 151¹ § 1: dodatek 50% albo 100% za godziny nadliczbowe."
+  },
+  {
+    "id": "kp-zakaz-konkurencji-bez-odszkodowania",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 14. Przez 12 miesięcy po rozwiązaniu umowy Pracownik nie podejmie zatrudnienia u podmiotów konkurencyjnych wobec Pracodawcy. Z tego tytułu Pracownikowi nie przysługuje odszkodowanie.",
+    "expected": ["KP art. 101²"],
+    "alsoRelevant": ["KP art. 101¹", "KP art. 101³"],
+    "why": "Art. 101² § 1 i 3: zakaz po ustaniu stosunku pracy wymaga odszkodowania co najmniej 25% wynagrodzenia."
+  },
+  {
+    "id": "kp-zakaz-konkurencji-powolanie",
+    "type": "powołanie",
+    "category": "zatrudnienie",
+    "query": "W mojej umowie jest napisane, że obowiązuje mnie zakaz konkurencji w rozumieniu art. 101¹ KP. Co dokładnie mówi ten przepis?",
+    "expected": ["KP art. 101¹"],
+    "why": "Powołanie wprost; art. 101¹ definiuje zakaz konkurencji w czasie zatrudnienia."
+  },
+  {
+    "id": "kp-pierwszy-urlop",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Od marca zaczynam swoją pierwszą pracę w życiu. Kiedy będę mógł wziąć pierwszy urlop i ile dni mi przysługuje?",
+    "expected": ["KP art. 153", "KP art. 154"],
+    "alsoRelevant": ["KP art. 155", "KP art. 302¹"],
+    "why": "Art. 153 § 1: w pierwszym roku urlop narasta co miesiąc (1/12); art. 154 § 1: wymiar 20 albo 26 dni."
+  },
+  {
+    "id": "kp-urlop-na-zadanie",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Czy mogę rano zadzwonić do szefa i wziąć wolne od dzisiaj, bez wcześniejszego planowania urlopu? Czy musi się zgodzić?",
+    "expected": ["KP art. 167²"],
+    "why": "Art. 167²: do 4 dni urlopu na żądanie w roku, zgłoszenie najpóźniej w dniu rozpoczęcia."
+  },
+  {
+    "id": "kp-ekwiwalent-za-urlop",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Odchodzę z pracy i zostało mi 8 dni niewykorzystanego urlopu. Czy pracodawca musi mi za nie zapłacić?",
+    "expected": ["KP art. 171"],
+    "why": "Art. 171 § 1: ekwiwalent pieniężny za urlop niewykorzystany z powodu rozwiązania stosunku pracy."
+  },
+  {
+    "id": "kp-umowa-nie-na-pismie",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracuję od tygodnia, a szef jeszcze nie dał mi żadnej umowy na piśmie. Czy to legalne?",
+    "expected": ["KP art. 29"],
+    "why": "Art. 29 § 2: umowę zawiera się na piśmie, a ustalenia potwierdza się przed dopuszczeniem do pracy."
+  },
+  {
+    "id": "kp-umowa-bez-wynagrodzenia-i-miejsca",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "Umowa o pracę. Pracodawca zatrudnia Pracownika od 1 marca 2027 r. na czas nieokreślony na stanowisku specjalisty ds. sprzedaży. Pozostałe warunki zatrudnienia strony ustalą ustnie.",
+    "expected": ["KP art. 29"],
+    "why": "Art. 29 § 1: umowa określa m.in. miejsce pracy, wynagrodzenie ze składnikami, wymiar czasu pracy."
+  },
+  {
+    "id": "kp-zlecenie-zamiast-umowy-o-prace",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Mam umowę zlecenia, ale pracuję codziennie od 8 do 16 w biurze, według poleceń kierownika, tak samo jak koledzy na etacie. Czy to zgodne z prawem?",
+    "expected": ["KP art. 22"],
+    "why": "Art. 22 § 1¹ i 1²: praca pod kierownictwem, w miejscu i czasie wyznaczonym, to stosunek pracy bez względu na nazwę umowy."
+  },
+  {
+    "id": "kp-termin-wyplaty",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 8. Wynagrodzenie płatne jest do 20. dnia miesiąca następującego po miesiącu, za który przysługuje.",
+    "expected": ["KP art. 85"],
+    "why": "Art. 85 § 2: wynagrodzenie płatne raz w miesiącu najpóźniej w ciągu pierwszych 10 dni następnego miesiąca."
+  },
+  {
+    "id": "kp-pelna-odpowiedzialnosc-za-szkode",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 12. Pracownik odpowiada za każdą szkodę wyrządzoną Pracodawcy w pełnej wysokości, bez względu na stopień winy.",
+    "expected": ["KP art. 119", "KP art. 114"],
+    "alsoRelevant": ["KP art. 122", "KP art. 124", "KP art. 18"],
+    "why": "Art. 114: pracownik odpowiada tylko za szkodę wyrządzoną ze swej winy; art. 119: przy winie nieumyślnej do trzymiesięcznego wynagrodzenia. Pełna wysokość tylko przy winie umyślnej (art. 122) albo za mienie powierzone (art. 124)."
+  },
+  {
+    "id": "kp-swiadectwo-pracy",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Rozwiązałem umowę miesiąc temu, a były pracodawca dalej nie wydał mi świadectwa pracy. W jakim terminie powinien to zrobić?",
+    "expected": ["KP art. 97"],
+    "why": "Art. 97 § 1: świadectwo wydaje się w dniu ustania stosunku pracy."
+  },
+  {
+    "id": "kp-mobbing",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Kierownik od miesięcy publicznie mnie poniża, ośmiesza przy zespole i odsuwa od projektów. Co mogę zrobić?",
+    "expected": ["KP art. 94³"],
+    "why": "Art. 94³: definicja mobbingu, obowiązek przeciwdziałania, zadośćuczynienie i odszkodowanie (dwa brzmienia w bazie)."
+  },
+  {
+    "id": "kp-dyscyplinarka-po-terminie",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracodawca zwolnił mnie dyscyplinarnie za sprawę, o której wiedział od trzech miesięcy. Czy mógł to zrobić po takim czasie?",
+    "expected": ["KP art. 52"],
+    "why": "Art. 52 § 2: rozwiązanie bez wypowiedzenia z winy pracownika najpóźniej miesiąc od uzyskania wiadomości."
+  },
+  {
+    "id": "kp-wypowiedzenie-w-ciazy",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Jestem w ciąży, a pracodawca wręczył mi wypowiedzenie umowy o pracę. Czy może mnie zwolnić?",
+    "expected": ["KP art. 177"],
+    "why": "Art. 177 § 1: w okresie ciąży pracodawca nie może wypowiedzieć ani rozwiązać umowy."
+  },
+  {
+    "id": "kp-wynagrodzenie-chorobowe",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Byłem przez dwa tygodnie na zwolnieniu lekarskim. Ile pracodawca powinien mi zapłacić za ten czas?",
+    "expected": ["KP art. 92"],
+    "why": "Art. 92 § 1 pkt 1: 80% wynagrodzenia za pierwsze 33 dni niezdolności w roku."
+  },
+  {
+    "id": "kp-rowne-wynagrodzenie",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Kolega na identycznym stanowisku i z takim samym doświadczeniem zarabia o 1500 zł więcej ode mnie. Czy to zgodne z prawem?",
+    "expected": ["KP art. 18³ᶜ"],
+    "alsoRelevant": ["KP art. 18³ᵃ", "KP art. 18³ᵈ"],
+    "why": "Art. 18³ᶜ § 1: jednakowe wynagrodzenie za jednakową pracę lub pracę o jednakowej wartości."
+  },
+  {
+    "id": "kp-odwolanie-do-sadu",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Dostałem wypowiedzenie i uważam, że jest niesłuszne. Ile mam czasu na złożenie odwołania do sądu?",
+    "expected": ["KP art. 264"],
+    "alsoRelevant": ["KP art. 45"],
+    "why": "Art. 264 § 1: odwołanie do sądu pracy w ciągu 21 dni od doręczenia wypowiedzenia."
+  },
+  {
+    "id": "kp-przestoj",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Fabryka stoi przez awarię maszyn i szef odesłał nas do domu. Czy za te dni należy mi się pensja?",
+    "expected": ["KP art. 81"],
+    "why": "Art. 81 § 1 i 2: wynagrodzenie za niezawiniony przestój, gdy pracownik był gotów do pracy."
+  },
+  {
+    "id": "kp-praca-zdalna-koszty",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 10. Pracownik wykonuje pracę zdalnie przy użyciu własnego komputera i we własnym zakresie pokrywa koszty energii elektrycznej oraz internetu.",
+    "expected": ["KP art. 67²⁴"],
+    "why": "Art. 67²⁴ § 1 pkt 1–2: pracodawca zapewnia narzędzia i pokrywa koszty energii i usług telekomunikacyjnych; § 2–4: przy własnym sprzęcie pracownikowi przysługuje ekwiwalent albo ryczałt."
+  },
+  {
+    "id": "kp-praca-zdalna-okazjonalna",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Ile dni w roku mogę pracować z domu okazjonalnie, na własną prośbę?",
+    "expected": ["KP art. 67³³"],
+    "why": "Art. 67³³ § 1: praca zdalna okazjonalna do 24 dni w roku kalendarzowym."
+  },
+  {
+    "id": "kp-wypowiedzenie-bez-przyczyny",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracodawca wypowiedział mi umowę na czas nieokreślony i nie podał w piśmie żadnego powodu. Czy tak może?",
+    "expected": ["KP art. 30"],
+    "alsoRelevant": ["KP art. 45"],
+    "why": "Art. 30 § 4: w wypowiedzeniu umowy na czas nieokreślony pracodawca wskazuje przyczynę."
+  },
+  {
+    "id": "kp-odejscie-bez-wypowiedzenia",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Od trzech miesięcy nie dostaję wypłaty. Czy mogę odejść z pracy od razu, bez okresu wypowiedzenia, i czy coś mi się należy?",
+    "expected": ["KP art. 55"],
+    "alsoRelevant": ["KP art. 94"],
+    "why": "Art. 55 § 1¹: rozwiązanie przez pracownika przy ciężkim naruszeniu obowiązków przez pracodawcę, z odszkodowaniem."
+  },
+  {
+    "id": "minimalne-wynagrodzenie-2027",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracuję na pełen etat i od stycznia 2027 r. pracodawca chce mi płacić 4500 zł brutto. Czy może płacić tak mało?",
+    "expected": ["Ustawa o minimalnym wynagrodzeniu za pracę art. 6", "Rozporządzenie o minimalnym wynagrodzeniu 2027 § 1"],
+    "why": "Art. 6 ust. 1: pensja na pełen etat nie niższa niż minimalna; § 1 rozporządzenia: 4950 zł od 1 stycznia 2027 r."
+  },
+  {
+    "id": "minimalna-stawka-godzinowa-zlecenie",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 3. Za wykonanie zlecenia Zleceniobiorca otrzyma wynagrodzenie w wysokości 20 zł brutto za każdą godzinę.",
+    "expected": ["Ustawa o minimalnym wynagrodzeniu za pracę art. 8a"],
+    "alsoRelevant": ["Rozporządzenie o minimalnym wynagrodzeniu 2026 § 2", "Rozporządzenie o minimalnym wynagrodzeniu 2027 § 2"],
+    "why": "Art. 8a ust. 1: stawka za godzinę zlecenia nie niższa niż minimalna stawka godzinowa (31,40 zł w 2026 r., 32,30 zł w 2027 r.)."
+  },
+  {
+    "id": "praca-tymczasowa-18-miesiecy",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Agencja pracy tymczasowej kieruje mnie do tej samej firmy już ponad dwa lata bez przerwy. Czy jest jakiś limit?",
+    "expected": ["Ustawa o zatrudnianiu pracowników tymczasowych art. 20"],
+    "why": "Art. 20 ust. 1 i 3: najwyżej 18 miesięcy u jednego pracodawcy użytkownika w ciągu 36 miesięcy."
+  },
+  {
+    "id": "zwolnienia-grupowe-odprawa",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Firma zwalnia 40 osób z powodu restrukturyzacji, a ja pracuję tu 5 lat. Jaka odprawa mi się należy?",
+    "expected": ["Ustawa o zwolnieniach grupowych art. 8"],
+    "why": "Art. 8 ust. 1 pkt 2: dwumiesięczne wynagrodzenie przy zatrudnieniu od 2 do 8 lat."
+  },
+  {
+    "id": "ppk-rezygnacja",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Nie chcę, żeby co miesiąc odciągano mi pieniądze z pensji na PPK. Jak mogę zrezygnować?",
+    "expected": ["Ustawa o pracowniczych planach kapitałowych art. 23"],
+    "why": "Art. 23 ust. 1 i 2: uczestnictwo dobrowolne, rezygnacja przez pisemną deklarację."
+  },
+  {
+    "id": "zwolnienie-od-pracy-slub",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Biorę ślub w przyszłym miesiącu. Czy przysługują mi z tego powodu dodatkowe dni wolne od pracy?",
+    "expected": ["Rozporządzenie o zwolnieniach od pracy § 15"],
+    "why": "§ 15 pkt 1: 2 dni zwolnienia od pracy w razie ślubu pracownika."
+  },
+  {
+    "id": "sygnalista-odwet",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Zgłosiłem przełożonym nieprawidłowości w przetargach publicznych, w których startuje moja firma, a teraz obniżono mi pensję i straszą mnie zwolnieniem. Czy mają do tego prawo?",
+    "expected": ["Ustawa o ochronie sygnalistów art. 12"],
+    "alsoRelevant": ["Ustawa o ochronie sygnalistów art. 3"],
+    "why": "Art. 12 ust. 1 pkt 2 i 4 oraz ust. 2: zakaz działań odwetowych, w tym obniżenia wynagrodzenia i groźby wypowiedzenia; art. 3 ust. 1 pkt 2: zamówienia publiczne to naruszenie prawa objęte ustawą."
+  },
+  {
+    "id": "student-zlecenie-skladki",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Jestem studentem, mam 22 lata i pracuję na umowie zlecenia. Czy muszę płacić składki emerytalne i rentowe?",
+    "expected": ["Ustawa o systemie ubezpieczeń społecznych art. 6"],
+    "why": "Art. 6 ust. 4: zleceniobiorcy będący studentami do 26 lat nie podlegają obowiązkowo ubezpieczeniom emerytalnemu i rentowym."
+  },
+  {
+    "id": "ochrona-dzialacza-zwiazkowego",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Jestem przewodniczącym zakładowego związku zawodowego. Czy pracodawca może mnie po prostu zwolnić?",
+    "expected": ["Ustawa o związkach zawodowych art. 32"],
+    "why": "Art. 32 ust. 1 pkt 1: wypowiedzenie lub rozwiązanie z osobą wskazaną uchwałą zarządu wymaga zgody zarządu; ust. 8: do czasu wskazania ochrona przysługuje przewodniczącemu (artykuł w dwóch częściach)."
+  },
+  {
+    "id": "pit-koszty-autorskie",
+    "type": "pytanie",
+    "category": "podatki",
+    "query": "Jestem programistą na etacie i przenoszę na pracodawcę prawa autorskie do pisanego kodu. Czy mogę rozliczać 50% koszty uzyskania przychodu?",
+    "expected": ["Ustawa o podatku dochodowym od osób fizycznych art. 22"],
+    "alsoRelevant": ["Ustawa o prawie autorskim art. 74"],
+    "why": "Art. 22 ust. 9 pkt 3 (część 7 z 8): koszty 50% przychodu z praw autorskich, limit w ust. 9a; ust. 9b pkt 1 (część 8): dotyczy m.in. tworzenia programów komputerowych."
+  },
+  {
+    "id": "kc-kara-umowna-bez-limitu",
+    "type": "fragment",
+    "category": "cywilne",
+    "query": "§ 7. Za każdy dzień opóźnienia w wykonaniu dzieła Wykonawca zapłaci karę umowną w wysokości 5% wynagrodzenia, bez górnego limitu.",
+    "expected": ["KC art. 484"],
+    "alsoRelevant": ["KC art. 483"],
+    "why": "Art. 484 § 2: dłużnik może żądać zmniejszenia rażąco wygórowanej kary umownej."
+  },
+  {
+    "id": "kc-klauzula-niedozwolona-ogolnie",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "W regulaminie sklepu internetowego jest zapis, który mnie wyraźnie krzywdzi, a nie miałem na niego żadnego wpływu. Czy taki zapis mnie wiąże?",
+    "expected": ["KC art. 385¹"],
+    "alsoRelevant": ["KC art. 385³"],
+    "why": "Art. 385¹ § 1: postanowienia nieuzgodnione indywidualnie, rażąco naruszające interesy konsumenta, nie wiążą go."
+  },
+  {
+    "id": "kc-sad-polubowny-dla-konsumenta",
+    "type": "fragment",
+    "category": "cywilne",
+    "query": "§ 15. Wszelkie spory wynikające z umowy z Klientem będącym konsumentem rozstrzyga sąd polubowny przy izbie handlowej w Wiedniu.",
+    "expected": ["KC art. 385³"],
+    "alsoRelevant": ["KC art. 385¹"],
+    "why": "Art. 385³ pkt 23: w razie wątpliwości niedozwolone jest poddanie sprawy sądowi polubownemu lub wyłączenie jurysdykcji sądów polskich."
+  },
+  {
+    "id": "kc-przedawnienie-pozyczki",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Kolega miał mi oddać pożyczone 5000 zł do końca 2018 r. i do dziś nie oddał. Czy mogę jeszcze dochodzić zwrotu w sądzie?",
+    "expected": ["KC art. 118"],
+    "alsoRelevant": ["KC art. 117", "KC art. 120"],
+    "why": "Art. 118: ogólny termin przedawnienia 6 lat, koniec w ostatnim dniu roku; roszczenie wymagalne na przełomie 2018 i 2019 r. przedawniło się najpóźniej z końcem 2025 r. (art. 120 § 1); po przedawnieniu dłużnik może uchylić się od zapłaty (art. 117 § 2)."
+  },
+  {
+    "id": "kc-odsetki-maksymalne",
+    "type": "fragment",
+    "category": "cywilne",
+    "query": "§ 5. Pożyczka jest oprocentowana według stałej stopy 45% w skali roku.",
+    "expected": ["KC art. 359"],
+    "why": "Art. 359 § 2¹ i 2²: odsetki z umowy nie mogą przekraczać odsetek maksymalnych (dwukrotność ustawowych)."
+  },
+  {
+    "id": "kc-odsetki-za-opoznienie",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Pożyczyłem sąsiadowi pieniądze, miał oddać w maju i nadal nie oddał. Czy mogę żądać odsetek, skoro nic o nich nie ustalaliśmy?",
+    "expected": ["KC art. 481"],
+    "why": "Art. 481 § 1 i 2: odsetki ustawowe za opóźnienie należą się bez umowy i bez szkody."
+  },
+  {
+    "id": "kc-zadatek",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Wpłaciłem 10 000 zł zadatku na zakup samochodu, a sprzedawca się rozmyślił i sprzedał auto komuś innemu. Ile mogę od niego żądać?",
+    "expected": ["KC art. 394"],
+    "why": "Art. 394 § 1: gdy umowy nie wykona strona, która zadatek otrzymała, dający może żądać sumy dwukrotnie wyższej."
+  },
+  {
+    "id": "kc-zakaz-wypowiedzenia-zlecenia",
+    "type": "fragment",
+    "category": "cywilne",
+    "query": "§ 6. Zleceniobiorca nie może wypowiedzieć niniejszej umowy przed jej zakończeniem z jakichkolwiek przyczyn.",
+    "expected": ["KC art. 746"],
+    "why": "Art. 746 § 3: nie można zrzec się z góry wypowiedzenia zlecenia z ważnych powodów."
+  },
+  {
+    "id": "kc-wyzysk",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Moja babcia w przymusowej sytuacji finansowej sprzedała mieszkanie za jedną trzecią jego wartości. Czy da się coś z tym zrobić?",
+    "expected": ["KC art. 388"],
+    "why": "Art. 388 § 1 i 1¹: wyzysk; przy co najmniej dwukrotnej różnicy wartości domniemanie rażącej dysproporcji."
+  },
+  {
+    "id": "kc-rekojmia-auto-od-osoby-prywatnej",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Kupiłem od osoby prywatnej używany samochód, a po miesiącu okazało się, że silnik ma ukrytą wadę. Jakie mam prawa?",
+    "expected": ["KC art. 556"],
+    "alsoRelevant": ["KC art. 556¹", "KC art. 558", "KC art. 560", "KC art. 568"],
+    "why": "Art. 556: sprzedawca odpowiada z tytułu rękojmi za wady (umowa między osobami prywatnymi, nie przepisy konsumenckie)."
+  },
+  {
+    "id": "kc-dzialka-bez-notariusza",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Kupiłem działkę na podstawie zwykłej pisemnej umowy sprzedaży, bez notariusza, i zapłaciłem całą cenę. Czy taka umowa jest ważna?",
+    "expected": ["KC art. 158", "KC art. 73"],
+    "alsoRelevant": ["KC art. 410", "KC art. 390"],
+    "why": "Art. 158: umowa zobowiązująca do przeniesienia własności nieruchomości wymaga aktu notarialnego; art. 73 § 2: czynność bez wymaganej formy szczególnej jest nieważna (zapłatę można odzyskać jako świadczenie nienależne, art. 410 § 2)."
+  },
+  {
+    "id": "kc-wypowiedzenie-najmu-mieszkania",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "Wynajmuję mieszkanie na czas nieokreślony, czynsz płacę co miesiąc. Z jakim wyprzedzeniem muszę wypowiedzieć umowę, jeśli chcę się wyprowadzić?",
+    "expected": ["KC art. 688"],
+    "alsoRelevant": ["KC art. 673"],
+    "why": "Art. 688: przy najmie lokalu z czynszem miesięcznym ustawowy termin to trzy miesiące na koniec miesiąca, a nie miesiąc z ogólnego art. 673 § 2; termin z umowy ma pierwszeństwo (art. 673 § 1)."
+  },
+  {
+    "id": "kc-powolanie-w-umowie",
+    "type": "powołanie",
+    "category": "cywilne",
+    "query": "§ 13. W sprawach nieuregulowanych niniejszą umową zastosowanie ma art. 750 Kodeksu cywilnego.",
+    "expected": ["KC art. 750"],
+    "why": "Powołanie wprost w treści umowy (umowa o świadczenie usług, przepisy o zleceniu)."
+  },
+  {
+    "id": "konsument-zwrot-zakupu-online",
+    "type": "pytanie",
+    "category": "konsumenckie",
+    "query": "Kupiłem kurtkę w sklepie internetowym i nie pasuje. Czy mogę ją oddać bez podawania przyczyny?",
+    "expected": ["Ustawa o prawach konsumenta art. 27"],
+    "why": "Art. 27 ust. 1: 14 dni na odstąpienie od umowy zawartej na odległość bez podania przyczyny."
+  },
+  {
+    "id": "konsument-zwrot-pieniedzy",
+    "type": "pytanie",
+    "category": "konsumenckie",
+    "query": "Odstąpiłem od zakupu w e-sklepie i odesłałem towar, a sprzedawca od miesiąca nie oddaje pieniędzy. W jakim terminie musi to zrobić?",
+    "expected": ["Ustawa o prawach konsumenta art. 32"],
+    "why": "Art. 32 ust. 1: zwrot płatności najpóźniej w 14 dni od otrzymania oświadczenia o odstąpieniu."
+  },
+  {
+    "id": "konsument-niezgodnosc-towaru",
+    "type": "pytanie",
+    "category": "konsumenckie",
+    "query": "Laptop kupiony w sklepie zepsuł się po roku. Sprzedawca mówi, że mam się zgłaszać do producenta. Czy ma rację?",
+    "expected": ["Ustawa o prawach konsumenta art. 43c"],
+    "alsoRelevant": ["Ustawa o prawach konsumenta art. 43d"],
+    "why": "Art. 43c ust. 1: przedsiębiorca (sprzedawca) odpowiada za brak zgodności towaru z umową ujawniony w ciągu dwóch lat."
+  },
+  {
+    "id": "kredyt-konsumencki-odstapienie",
+    "type": "pytanie",
+    "category": "finansowe",
+    "query": "Tydzień temu wziąłem pożyczkę gotówkową w banku i już tego żałuję. Czy mogę się z niej wycofać?",
+    "expected": ["Ustawa o kredycie konsumenckim art. 53"],
+    "why": "Art. 53 ust. 1: 14 dni na odstąpienie od umowy o kredyt konsumencki bez podania przyczyny."
+  },
+  {
+    "id": "kredyt-konsumencki-wczesniejsza-splata",
+    "type": "pytanie",
+    "category": "finansowe",
+    "query": "Spłacam kredyt na samochód wcześniej, niż przewidywała umowa. Czy bank musi mi oddać część prowizji?",
+    "expected": ["Ustawa o kredycie konsumenckim art. 49"],
+    "why": "Art. 49 ust. 1: przy spłacie przed terminem całkowity koszt kredytu obniża się o koszty przypadające na skrócony okres."
+  },
+  {
+    "id": "najem-kaucja-za-wysoka",
+    "type": "fragment",
+    "category": "nieruchomości",
+    "query": "§ 3. Najemca wpłaci Wynajmującemu kaucję w wysokości piętnastokrotności miesięcznego czynszu.",
+    "expected": ["Ustawa o ochronie praw lokatorów art. 6"],
+    "why": "Art. 6 ust. 1: kaucja nie może przekraczać dwunastokrotności miesięcznego czynszu."
+  },
+  {
+    "id": "najem-wypowiedzenie-przez-wlasciciela",
+    "type": "fragment",
+    "category": "nieruchomości",
+    "query": "§ 10. Wynajmujący może wypowiedzieć umowę najmu mieszkania w każdym czasie, z zachowaniem 7-dniowego terminu, bez podania przyczyny.",
+    "expected": ["Ustawa o ochronie praw lokatorów art. 11"],
+    "why": "Art. 11 ust. 1: właściciel wypowiada tylko z przyczyn ustawowych, na piśmie i z podaniem przyczyny."
+  },
+  {
+    "id": "najem-podwyzka-czynszu",
+    "type": "pytanie",
+    "category": "nieruchomości",
+    "query": "Właściciel mieszkania napisał mi SMS-a, że od przyszłego miesiąca czynsz rośnie o 30%. Czy może tak zrobić?",
+    "expected": ["Ustawa o ochronie praw lokatorów art. 8a"],
+    "why": "Art. 8a ust. 1–3: podwyżka przez wypowiedzenie czynszu na piśmie, z trzymiesięcznym terminem."
+  },
+  {
+    "id": "najem-okazjonalny-notariusz",
+    "type": "pytanie",
+    "category": "nieruchomości",
+    "query": "Właściciel chce, żebym przy umowie najmu okazjonalnego podpisał u notariusza oświadczenie o poddaniu się egzekucji. Co to jest i czy muszę?",
+    "expected": ["Ustawa o ochronie praw lokatorów art. 19a"],
+    "why": "Art. 19a ust. 2 pkt 1: oświadczenie w formie aktu notarialnego jest obowiązkowym załącznikiem do umowy najmu okazjonalnego."
+  },
+  {
+    "id": "najem-naprawy-po-stronie-najemcy",
+    "type": "fragment",
+    "category": "nieruchomości",
+    "query": "§ 8. Najemca mieszkania ponosi koszty wszelkich napraw w lokalu, w tym wymiany pieca gazowego i instalacji elektrycznej.",
+    "expected": ["Ustawa o ochronie praw lokatorów art. 6a", "Ustawa o ochronie praw lokatorów art. 6f"],
+    "alsoRelevant": ["Ustawa o ochronie praw lokatorów art. 6b", "KC art. 662", "KC art. 681", "KC art. 385¹"],
+    "why": "Art. 6a ust. 3 pkt 3: naprawa i wymiana instalacji gazowej i elektrycznej oraz wymiana pieców obciążają wynajmującego; art. 6f: przy najmie spoza publicznego zasobu strony mogą to ustalić odmiennie (u konsumenta z kontrolą z KC art. 385¹)."
+  },
+  {
+    "id": "deweloper-oplata-rezerwacyjna",
+    "type": "pytanie",
+    "category": "nieruchomości",
+    "query": "Deweloper chce ode mnie 5% ceny mieszkania jako opłaty za rezerwację. Czy to dozwolone?",
+    "expected": ["Ustawa o ochronie praw nabywcy lokalu art. 32"],
+    "why": "Art. 32 ust. 2: opłata rezerwacyjna nie może przekraczać 1% ceny lokalu."
+  },
+  {
+    "id": "b2b-termin-zaplaty-120-dni",
+    "type": "fragment",
+    "category": "przedsiębiorcy",
+    "query": "§ 6. Zamawiający zapłaci wynagrodzenie w terminie 120 dni od dnia doręczenia mu faktury.",
+    "expected": ["Ustawa o przeciwdziałaniu opóźnieniom w transakcjach handlowych art. 7"],
+    "why": "Art. 7 ust. 2, 2a i 3a: termin zapłaty co do zasady do 60 dni; przy ponad 120 dniach wierzyciel może odstąpić od umowy."
+  },
+  {
+    "id": "b2b-rekompensata-40-euro",
+    "type": "pytanie",
+    "category": "przedsiębiorcy",
+    "query": "Kontrahent zapłacił moją fakturę na 3000 zł z dwutygodniowym opóźnieniem. Czy mogę doliczyć mu jakąś rekompensatę za koszty odzyskiwania należności?",
+    "expected": ["Ustawa o przeciwdziałaniu opóźnieniom w transakcjach handlowych art. 10"],
+    "why": "Art. 10 ust. 1 pkt 1: rekompensata 40 euro przy świadczeniu do 5000 zł."
+  },
+  {
+    "id": "b2b-tajemnica-przedsiebiorstwa",
+    "type": "fragment",
+    "category": "przedsiębiorcy",
+    "query": "§ 12. Wykonawca zachowa w poufności wszelkie informacje techniczne i handlowe Zamawiającego stanowiące tajemnicę przedsiębiorstwa, także po zakończeniu współpracy.",
+    "expected": ["Ustawa o zwalczaniu nieuczciwej konkurencji art. 11"],
+    "why": "Art. 11 ust. 2: definicja tajemnicy przedsiębiorstwa; ust. 4: jej ujawnienie z naruszeniem obowiązku wynikającego z czynności prawnej (np. umowy) to czyn nieuczciwej konkurencji."
+  },
+  {
+    "id": "autorskie-pola-eksploatacji",
+    "type": "fragment",
+    "category": "cywilne",
+    "query": "§ 9. Wykonawca przenosi na Zamawiającego całość autorskich praw majątkowych do utworu, bez ograniczeń.",
+    "expected": ["Ustawa o prawie autorskim art. 41"],
+    "why": "Art. 41 ust. 2: umowa obejmuje tylko pola eksploatacji wyraźnie w niej wymienione."
+  },
+  {
+    "id": "autorskie-utwor-pracowniczy",
+    "type": "pytanie",
+    "category": "cywilne",
+    "query": "W ramach swoich obowiązków w pracy napisałem program. Do kogo należą prawa autorskie do niego?",
+    "expected": ["Ustawa o prawie autorskim art. 74"],
+    "alsoRelevant": ["Ustawa o prawie autorskim art. 12"],
+    "why": "Art. 74 ust. 3: prawa majątkowe do programu komputerowego stworzonego przez pracownika w ramach obowiązków przysługują pracodawcy, o ile umowa nie stanowi inaczej (przepis szczególny wobec art. 12)."
+  },
+  {
+    "id": "kp-wypowiedzenie-zmieniajace",
+    "type": "powołanie",
+    "category": "zatrudnienie",
+    "query": "Dostałem pismo „wypowiedzenie zmieniające na podstawie art. 42 KP” z niższą pensją od przyszłego kwartału. Co się stanie, jeśli się nie zgodzę?",
+    "expected": ["KP art. 42"],
+    "why": "Art. 42 § 3: odmowa przyjęcia nowych warunków oznacza rozwiązanie umowy z upływem okresu wypowiedzenia; brak odmowy przed upływem połowy okresu wypowiedzenia oznacza zgodę."
+  },
+  {
+    "id": "odprawa-zwolnienie-indywidualne",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Firma zatrudnia 30 osób. Zlikwidowano moje stanowisko i wypowiedziano umowę tylko mnie; pracowałem tam 6 lat. Czy należy mi się odprawa?",
+    "expected": ["Ustawa o zwolnieniach grupowych art. 10"],
+    "alsoRelevant": ["Ustawa o zwolnieniach grupowych art. 8"],
+    "why": "Art. 10 ust. 1: przy zwolnieniu z przyczyn niedotyczących pracownika u pracodawcy z co najmniej 20 pracownikami odprawa z art. 8 przysługuje także poza zwolnieniem grupowym."
+  },
+  {
+    "id": "kp-odprawa-emerytalna",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "W przyszłym miesiącu przechodzę na emeryturę i rozwiązuję umowę. Czy pracodawca musi mi wypłacić jakąś odprawę?",
+    "expected": ["KP art. 92¹"],
+    "why": "Art. 92¹ § 1: odprawa w wysokości jednomiesięcznego wynagrodzenia przy przejściu na emeryturę."
+  },
+  {
+    "id": "kp-przedawnienie-nadgodzin",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Pracodawca nie zapłacił mi za nadgodziny sprzed czterech lat. Czy mogę się jeszcze o te pieniądze upomnieć?",
+    "expected": ["KP art. 291"],
+    "alsoRelevant": ["KP art. 292", "KP art. 151¹"],
+    "why": "Art. 291 § 1: roszczenia ze stosunku pracy przedawniają się po 3 latach od wymagalności."
+  },
+  {
+    "id": "kp-potracenie-bez-zgody",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Zbiłem służbowy telefon i pracodawca po prostu potrącił mi 1500 zł z pensji, nie pytając mnie o zgodę. Może tak?",
+    "expected": ["KP art. 91"],
+    "alsoRelevant": ["KP art. 87"],
+    "why": "Art. 91 § 1: należności inne niż z art. 87 § 1 można potrącić tylko za pisemną zgodą pracownika."
+  },
+  {
+    "id": "kp-sila-wyzsza",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Mój tata miał wypadek i muszę natychmiast pojechać do szpitala. Czy mogę dostać dziś wolne z pracy i czy będzie płatne?",
+    "expected": ["KP art. 148¹"],
+    "alsoRelevant": ["KP art. 167²", "KP art. 173¹"],
+    "why": "Art. 148¹ § 1: 2 dni albo 16 godzin zwolnienia z powodu siły wyższej w pilnych sprawach rodzinnych, z połową wynagrodzenia."
+  },
+  {
+    "id": "kp-monitoring",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 15. Pracodawca jest uprawniony do instalacji kamer we wszystkich pomieszczeniach zakładu, w tym w szatni i stołówce, oraz do wglądu w służbową pocztę elektroniczną Pracownika.",
+    "expected": ["KP art. 22²", "KP art. 22³"],
+    "why": "Art. 22² § 2: monitoring co do zasady nie obejmuje szatni i stołówek; art. 22³ § 1–2: kontrola poczty tylko w określonym celu i bez naruszania tajemnicy korespondencji."
+  },
+  {
+    "id": "kp-przejscie-zakladu",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Nasza firma sprzedała zakład, w którym pracuję, innej spółce i ta spółka przejęła nas razem z nim. Czy musi mnie dalej zatrudniać na dotychczasowych warunkach?",
+    "expected": ["KP art. 23¹"],
+    "why": "Art. 23¹ § 1: przy przejściu zakładu pracy nowy pracodawca z mocy prawa staje się stroną dotychczasowych stosunków pracy; § 6: przejście nie może być przyczyną wypowiedzenia."
+  },
+  {
+    "id": "kp-urlop-macierzynski",
+    "type": "pytanie",
+    "category": "zatrudnienie",
+    "query": "Urodziłam jedno dziecko. Ile tygodni urlopu macierzyńskiego mi przysługuje?",
+    "expected": ["KP art. 180"],
+    "why": "Art. 180 § 1 pkt 1: 20 tygodni przy urodzeniu jednego dziecka (artykuł w dwóch częściach)."
+  },
+  {
+    "id": "kp-dieta-delegacja",
+    "type": "fragment",
+    "category": "zatrudnienie",
+    "query": "§ 11. Za każdą dobę krajowej podróży służbowej Pracownikowi przysługuje dieta w wysokości 20 zł.",
+    "expected": ["KP art. 77⁵", "Rozporządzenie o podróżach służbowych § 7"],
+    "why": "Art. 77⁵ § 3–4: u pracodawcy prywatnego dietę ustala umowa lub regulamin, ale nie niżej niż dla sfery budżetowej; § 7 ust. 1 rozporządzenia: 45 zł za dobę podróży krajowej (dwa akty)."
+  }
+]
