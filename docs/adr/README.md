@@ -16,6 +16,7 @@ Każda ważna decyzja ma osobny plik. Dlaczego tak, opisuje [ADR-0000](0000-zapi
 | [0009](0009-brzmienie-wybiera-model.md) | Brzmienie przepisu wybiera model na podstawie dopisków z datami | Zaakceptowana |
 | [0010](0010-baza-z-tekstow-jednolitych-api-sejmu.md) | Baza przepisów budowana narzędziem offline z tekstów jednolitych API Sejmu | Zaakceptowana |
 | [0011](0011-obliczenia-przez-narzedzia.md) | Obliczenia prawne przez narzędzia (tool calling), bez wykonywania kodu przez model | Zaakceptowana |
+| [0012](0012-rag-pgvector-qwen3-embedding.md) | RAG na Postgresie z pgvector, embeddingi Qwen3-Embedding przez OpenRouter, powołania wykrywane w kodzie | Proponowana |
 
 ## Nowy ADR
 

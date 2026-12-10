@@ -63,3 +63,15 @@ Sama wyszukiwarka, bez LLM: `tools/embedding-test/test_embeddings.py`, baza `kno
 Niezmierzony: Mistral `mistral-embed`. Darmowy tryb Mistrala nie obejmuje API (błąd 402, kod 2314), a pay-as-you-go wymaga przedpłaty.
 
 Qwen3-4B prowadzi: poza pierwszą dziesiątką zostaje mu 5 przypadków, Voyage 8, pozostałym modelom 15–26. Voyage jest najlepszy z modeli z API i nie wymaga osobnego serwisu, bo embedding pytania aplikacja może pobrać prosto z .NET. Najtrudniejsze dla wszystkich modeli są pytania potoczne o przepisy KC (przedawnienie, odsetki maksymalne, wyzysk, zadatek). Wady Qwen3-4B: jedno pytanie na procesorze trwa ok. 1,2 s, a wektory mają 2560 wymiarów, więc indeks w pgvector trzeba by założyć na `halfvec`. Sposób liczenia pytań na serwerze rozstrzyga ADR-0012 (krok 3).
+
+### Wyszukiwanie hybrydowe (RRF z pełnotekstowym)
+
+Ten sam zestaw, ale do wyniku wektorowego dochodzi wyszukiwanie pełnotekstowe połączone przez RRF (po 50 najlepszych z każdej listy, suma `w/(60 + miejsce)`). Pełnotekstowe przybliża Postgresa z konfiguracją `simple`: słowa małymi literami bez odmiany, zapytanie jako OR wszystkich słów, ranking BM25. Samo BM25 ma recall@10 0,443 i MRR 0,353. Wynik w formacie recall@10 / MRR przy różnej wadze `w` części pełnotekstowej:
+
+| Model | bez pełnotekstowego | w = 0,1 | w = 0,25 | w = 0,5 | w = 1 (równe wagi) |
+|---|---|---|---|---|---|
+| `Qwen3-Embedding-4B` | 0,949 / **0,819** | 0,975 / 0,743 | **0,987** / 0,674 | 0,968 / 0,614 | 0,886 / 0,589 |
+| `voyage-4` | 0,905 / **0,726** | 0,905 / 0,726 | **0,918** / 0,665 | 0,886 / 0,621 | 0,835 / 0,583 |
+| `text-embedding-3-large` | 0,835 / 0,647 | **0,848** / **0,658** | 0,848 / 0,632 | 0,829 / 0,590 | 0,797 / 0,557 |
+
+RRF z równymi wagami pogarsza oba najlepsze modele. Pełnotekstowe bez odmiany słów słabo radzi sobie z polskimi pytaniami, a RRF daje mu taki sam głos jak wektorom. Mała waga (0,1–0,25) nieco podnosi recall@10, ale obniża MRR. W zestawie są tylko 3 przypadki z wprost powołanym przepisem, czyli takie, w których pełnotekstowe powinno pomagać najbardziej; takie przypadki lepiej obsłuży dokładne pobranie po etykiecie (`pobierz_przepis`, ADR-0011).

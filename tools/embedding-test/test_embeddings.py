@@ -1,15 +1,18 @@
 """Test modeli embeddingów na zestawie tests/LegAid.Eval/retrieval-cases.json (PLAN-BAZA.md, krok 2).
 
 Sama wyszukiwarka: embedding każdego rekordu knowledge/przepisy.jsonl i każdego pytania,
-ranking po podobieństwie cosinusowym, recall@10 i MRR. Bez LLM i bez Postgresa.
+ranking po podobieństwie cosinusowym, recall@10 i MRR; obok wariant hybrydowy (RRF z BM25,
+przybliżenie pełnotekstowego Postgresa). Bez LLM i bez Postgresa.
 
 Użycie:
     python tools/embedding-test/test_embeddings.py --list
     python tools/embedding-test/test_embeddings.py openai-3-small
     python tools/embedding-test/test_embeddings.py qwen3-0.6b --cpu-timing
     python tools/embedding-test/test_embeddings.py voyage-4 --slow   # Voyage bez metody płatności
+    python tools/embedding-test/test_embeddings.py --summary   # tabela ze wszystkich wyników
 
-Klucze API ze zmiennych środowiskowych: OPENAI_API_KEY, JINA_API_KEY, MISTRAL_API_KEY, VOYAGE_API_KEY.
+Klucze API ze zmiennych środowiskowych: OPENAI_API_KEY, JINA_API_KEY, MISTRAL_API_KEY, VOYAGE_API_KEY,
+OPENROUTER_API_KEY.
 Embeddingi bazy trafiają do cache/ obok skryptu (poza repo), więc kolejny przebieg ich nie liczy;
 przerwane liczenie przez API wznawia się od ostatniej zapisanej partii.
 """
@@ -22,9 +25,11 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 import argparse
 import hashlib
 import json
+import re
 import statistics
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -39,12 +44,13 @@ CACHE = Path(__file__).resolve().parent / "cache"
 
 # Instrukcja dla modeli Qwen3 (karta modelu zaleca instrukcję po angielsku, dopasowaną do zadania).
 QWEN_TASK = "Given a question or a contract clause in Polish, retrieve the Polish legal provisions that apply to it"
+QWEN_QUERY_PREFIX = f"Instruct: {QWEN_TASK}\nQuery:"
 
 
 @dataclass
 class ModelSpec:
     key: str
-    provider: str  # openai | jina | mistral | voyage | local
+    provider: str  # openai | jina | mistral | voyage | openrouter | local
     model: str
     query_prefix: str = ""
     doc_prefix: str = ""
@@ -66,6 +72,23 @@ MODELS = {
         # Mistral: limit tokenów na jedno żądanie jest niski, więc małe partie.
         ModelSpec("mistral-embed", "mistral", "mistral-embed", batch_chars=25_000, batch_items=64),
         ModelSpec("voyage-4", "voyage", "voyage-4", batch_chars=150_000, batch_items=128),
+        # Qwen3 przez OpenRouter (pełna precyzja u dostawcy), ta sama instrukcja co lokalnie.
+        ModelSpec(
+            "qwen3-4b-or",
+            "openrouter",
+            "qwen/qwen3-embedding-4b",
+            query_prefix=QWEN_QUERY_PREFIX,
+            batch_chars=100_000,
+            batch_items=64,
+        ),
+        ModelSpec(
+            "qwen3-8b-or",
+            "openrouter",
+            "qwen/qwen3-embedding-8b",
+            query_prefix=QWEN_QUERY_PREFIX,
+            batch_chars=100_000,
+            batch_items=64,
+        ),
         ModelSpec(
             "stella-pl-8k",
             "local",
@@ -79,7 +102,7 @@ MODELS = {
             "qwen3-0.6b",
             "local",
             "Qwen/Qwen3-Embedding-0.6B",
-            query_prefix=f"Instruct: {QWEN_TASK}\nQuery:",
+            query_prefix=QWEN_QUERY_PREFIX,
             batch_size=8,
             local_kwargs={"left_padding": True, "bf16": True},
         ),
@@ -87,7 +110,7 @@ MODELS = {
             "qwen3-4b-8bit",
             "local",
             "Qwen/Qwen3-Embedding-4B",
-            query_prefix=f"Instruct: {QWEN_TASK}\nQuery:",
+            query_prefix=QWEN_QUERY_PREFIX,
             batch_size=2,
             local_kwargs={"left_padding": True, "int8": True},
             note="8-bit (bitsandbytes)",
@@ -194,6 +217,11 @@ def embed_api(spec, texts, kind, partial_path):
             url = "https://api.mistral.ai/v1/embeddings"
             headers = {"Authorization": f"Bearer {api_key('MISTRAL_API_KEY')}"}
             payload = {"model": spec.model, "input": chunk}
+        elif spec.provider == "openrouter":
+            url = "https://openrouter.ai/api/v1/embeddings"
+            headers = {"Authorization": f"Bearer {api_key('OPENROUTER_API_KEY')}"}
+            # Tylko dostawcy, którzy nie zbierają danych z zapytań.
+            payload = {"model": spec.model, "input": chunk, "provider": {"data_collection": "deny"}}
         elif spec.provider == "voyage":
             url = "https://api.voyageai.com/v1/embeddings"
             headers = {"Authorization": f"Bearer {api_key('VOYAGE_API_KEY')}"}
@@ -320,10 +348,52 @@ def rank_labels(scores, labels):
     return ranked
 
 
-def evaluate(doc_emb, query_emb, labels, cases):
+def cosine(doc_emb, query_emb):
     doc_emb = doc_emb / np.linalg.norm(doc_emb, axis=1, keepdims=True)
     query_emb = query_emb / np.linalg.norm(query_emb, axis=1, keepdims=True)
-    sims = query_emb @ doc_emb.T
+    return query_emb @ doc_emb.T
+
+
+TOKEN = re.compile(r"\w+")
+
+
+def bm25(docs, queries, k1=1.2, b=0.75):
+    """Przybliżenie wyszukiwania pełnotekstowego Postgresa z konfiguracją `simple`:
+    słowa małymi literami bez odmiany, zapytanie jako OR wszystkich słów, ranking BM25."""
+    doc_tokens = [TOKEN.findall(d.lower()) for d in docs]
+    n = len(doc_tokens)
+    avg_len = sum(map(len, doc_tokens)) / n
+    df = Counter()
+    for toks in doc_tokens:
+        df.update(set(toks))
+    tfs = [Counter(toks) for toks in doc_tokens]
+    lens = np.array([len(t) for t in doc_tokens], dtype=np.float32)
+    scores = np.zeros((len(queries), n), dtype=np.float32)
+    for qi, q in enumerate(queries):
+        for term in set(TOKEN.findall(q.lower())):
+            if term not in df:
+                continue
+            idf = np.log(1 + (n - df[term] + 0.5) / (df[term] + 0.5))
+            tf = np.array([t.get(term, 0) for t in tfs], dtype=np.float32)
+            scores[qi] += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * lens / avg_len))
+    return scores
+
+
+def rrf(vector_scores, text_scores, k=60, depth=50):
+    """RRF jak w planowanym zapytaniu: po `depth` najlepszych z każdej listy, suma 1/(k + miejsce).
+    Rekordy spoza obu list zostają na końcu w kolejności podobieństwa wektorowego."""
+    fused = np.zeros_like(vector_scores)
+    for qi in range(vector_scores.shape[0]):
+        for scores, is_text in ((vector_scores[qi], False), (text_scores[qi], True)):
+            top = np.argsort(-scores)[:depth]
+            if is_text:
+                top = top[scores[top] > 0]  # pełnotekstowe zwraca tylko rekordy z którymś słowem
+            fused[qi, top] += 1.0 / (k + np.arange(1, len(top) + 1))
+        fused[qi] += 1e-6 * vector_scores[qi]
+    return fused
+
+
+def evaluate(sims, labels, cases):
     per_case = []
     for c, scores in zip(cases, sims):
         ranked = rank_labels(scores, labels)
@@ -379,8 +449,10 @@ def run(spec, cpu_timing):
     query_emb, query_time = embed_cached(spec, queries, "query", get_model)
     model_holder.clear()
 
-    per_case = evaluate(doc_emb, query_emb, labels, cases)
+    vector = cosine(doc_emb, query_emb)
+    per_case = evaluate(vector, labels, cases)
     summary = summarize(per_case)
+    hybrid_per_case = evaluate(rrf(vector, bm25(docs, queries)), labels, cases)
     result = {
         "model": spec.key,
         "model_id": spec.model,
@@ -392,7 +464,9 @@ def run(spec, cpu_timing):
         "query_embedding_seconds": query_time,
         "note": spec.note,
         **summary,
+        "hybrid": summarize(hybrid_per_case),
         "per_case": per_case,
+        "hybrid_per_case": hybrid_per_case,
     }
     if cpu_timing and spec.provider == "local":
         import gc
@@ -405,6 +479,12 @@ def run(spec, cpu_timing):
 
     res_dir = CACHE / "results"
     res_dir.mkdir(parents=True, exist_ok=True)
+    previous = res_dir / f"{spec.key}.json"
+    if "cpu_query_ms" not in result and previous.exists():
+        # Przebieg bez --cpu-timing zachowuje wcześniejszy pomiar czasu.
+        old = json.loads(previous.read_text(encoding="utf-8"))
+        if "cpu_query_ms" in old:
+            result["cpu_query_ms"] = old["cpu_query_ms"]
     (res_dir / f"{spec.key}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print_result(result)
     return result
@@ -420,17 +500,46 @@ def print_result(r):
         print(f"  {t:10s} n={s['n']:3d}  recall@10 {s['recall@10']:.3f}  MRR {s['mrr']:.3f}")
     if r.get("cpu_query_ms") is not None:
         print(f"  jedno pytanie na CPU: {r['cpu_query_ms']:.0f} ms (mediana)")
-    misses = [c for c in r["per_case"] if c["recall@10"] < 1]
+    print_misses(r["per_case"])
+    h = r["hybrid"]
+    print(f"  hybrydowo (RRF z BM25): recall@10 {h['recall@10']:.3f}  recall@20 {h['recall@20']:.3f}  MRR {h['mrr']:.3f}")
+    print_misses(r["hybrid_per_case"])
+
+
+def print_misses(per_case):
+    misses = [c for c in per_case if c["recall@10"] < 1]
     print(f"  poza top 10 ({len(misses)}):")
     for c in misses:
         ranks = ", ".join(f"{k}: {v}" for k, v in c["ranks"].items())
         print(f"    {c['id']}  [{ranks}]  top3: {', '.join(c['top3'])}")
 
 
+def print_summary():
+    """Tabela ze wszystkich zapisanych wyników (cache/results), plus samo BM25."""
+    records = load_records()
+    cases = load_cases()
+    text_only = summarize(evaluate(bm25([doc_text(r) for r in records], [c["query"] for c in cases]),
+                                   [r["label"] for r in records], cases))
+    rows = []
+    for f in sorted((CACHE / "results").glob("*.json")):
+        r = json.loads(f.read_text(encoding="utf-8"))
+        if "hybrid" in r:
+            rows.append(r)
+    rows.sort(key=lambda r: -r["hybrid"]["recall@10"])
+    print("| Model | Wymiar | Recall@10 | MRR | Hybrydowo: recall@10 | Hybrydowo: MRR | Jedno pytanie na CPU |")
+    print("|---|---|---|---|---|---|---|")
+    for r in rows:
+        cpu = f"ok. {r['cpu_query_ms']:.0f} ms" if r.get("cpu_query_ms") else "API"
+        print(f"| `{r['model_id']}` | {r['dim']} | {r['recall@10']:.3f} | {r['mrr']:.3f} | "
+              f"{r['hybrid']['recall@10']:.3f} | {r['hybrid']['mrr']:.3f} | {cpu} |")
+    print(f"| samo BM25 | – | {text_only['recall@10']:.3f} | {text_only['mrr']:.3f} | – | – | – |")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("models", nargs="*", help="klucze modeli (patrz --list)")
     p.add_argument("--list", action="store_true", help="wypisz dostępne modele")
+    p.add_argument("--summary", action="store_true", help="tabela ze wszystkich zapisanych wyników")
     p.add_argument(
         "--slow",
         action="store_true",
@@ -439,6 +548,9 @@ def main():
     p.add_argument("--cpu-timing", action="store_true", help="modele lokalne: zmierz czas jednego pytania na CPU")
     args = p.parse_args()
 
+    if args.summary:
+        print_summary()
+        return
     if args.list or not args.models:
         for m in MODELS.values():
             print(f"{m.key:16s} {m.provider:8s} {m.model}")
