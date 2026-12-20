@@ -89,3 +89,5 @@ Ten sam skrypt i zestaw, model z Ollamy (GGUF, `/api/embed`, kontekst 8192, bez 
 Kwantyzacja Q4 nie pogarsza wyszukiwania: różnice między wersjami to pojedyncze przypadki. Wszystkie trzy gubią poza piętnastką ten sam przepis (ustawa o ochronie praw lokatorów art. 6f). Wersja q8 z kontekstem 8192 nie zmieści się w 6 GB karty serwera, więc wybrana jest Q4. Hybryda z BM25 znów gorsza (recall@10 0,861).
 
 Ta sama wersja Q4 po załadowaniu do Postgresa (`halfvec(2560)`, ranking w pgvector, `tools/embedding-test/test_postgres.py`): recall@10 0,981, recall@15 0,994, MRR 0,815, czyli bez zmian względem liczenia z plików. Zapytanie SQL przez Tailscale: ok. 40 ms.
+
+Z pytaniami liczonymi przez Ollamę na serwerze (GTX 1060, ten sam plik modelu): recall@10 0,981, recall@15 0,994, MRR 0,809. Wektory rekordów policzone na serwerze i zapisane w bazie mają podobieństwo ok. 0,9998, więc bazy nie trzeba przeliczać. Jedno pytanie przez Tailscale: ok. 230 ms.

@@ -11,9 +11,9 @@ Ustalone:
 - **Model embeddingów** (ADR-0012): `qwen3-embedding:4b` w Ollamie na tym samym serwerze (recall@15 0,994, 4 GB pamięci karty); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać. Później ewentualnie OpenRouter albo `voyage-4`.
 
 Do zrobienia teraz, po kolei:
-1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Została Ollama z modelem na serwerze, do liczenia pytań w aplikacji.
+1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Ollama z modelem na serwerze też działa (GPU, ok. 230 ms na pytanie przez Tailscale).
 2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
-3. Gdy Ollama na serwerze działa: porównać kilka wektorów z serwera z zapisanymi w bazie (bazę liczyła ta sama wersja modelu na innej karcie).
+3. Wektory z serwera zgadzają się z zapisanymi w bazie (podobieństwo 0,9998, ten sam plik modelu); test z pytaniami liczonymi na serwerze: recall@15 0,994.
 4. `Search` w API z wykrywaniem powołań (sekcja 3). Wykrywanie powołań jeszcze nie istnieje (skrypt testowy mierzy same wektory); do napisania w .NET z testami jednostkowymi, na bazie `KnowledgeLabel` i `IKnowledgeSource.Find`.
 
 Kroki:
