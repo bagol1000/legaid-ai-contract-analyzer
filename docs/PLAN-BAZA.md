@@ -11,9 +11,9 @@ Ustalone:
 - **Model embeddingów** (ADR-0012): `qwen3-embedding:4b` w Ollamie na tym samym serwerze (recall@15 0,994, 4 GB pamięci karty); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać. Później ewentualnie OpenRouter albo `voyage-4`.
 
 Do zrobienia teraz, po kolei:
-1. Serwer według `SERWER.md`: Ollama z modelem, Postgres z pgvector, sprawdzenie z innego komputera w Tailscale.
+1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Została Ollama z modelem na serwerze, do liczenia pytań w aplikacji.
 2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
-3. Schemat bazy i ładowanie (kroki 4–5 niżej): przeliczenie całej bazy przez Ollamę na serwerze, potem ten sam test 79 przypadków na Postgresie.
+3. Gdy Ollama na serwerze działa: porównać kilka wektorów z serwera z zapisanymi w bazie (bazę liczyła ta sama wersja modelu na innej karcie).
 4. `Search` w API z wykrywaniem powołań (sekcja 3). Wykrywanie powołań jeszcze nie istnieje (skrypt testowy mierzy same wektory); do napisania w .NET z testami jednostkowymi, na bazie `KnowledgeLabel` i `IKnowledgeSource.Find`.
 
 Kroki:
@@ -25,8 +25,8 @@ Kroki:
    Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
    Mistral pominięty: darmowy tryb nie obejmuje API.
 3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
-4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu przy kilku tysiącach rekordów), nazwa modelu.
-5. **Ładowanie bazy**: krok w narzędziu, który liczy embeddingi i zapisuje rekordy do Postgresa, przeliczając tylko zmienione.
+4. **Schemat bazy** (zrobiony, `db/schema.sql`): tabela `przepisy` z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu) i nazwą modelu; tabela `embeddingi` z policzonymi wektorami według skrótu tekstu.
+5. **Ładowanie bazy** (zrobione): `dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj` liczy brakujące wektory w Ollamie, zapisuje je po każdej paczce (przerwane ładowanie wznawia się) i podmienia tabelę `przepisy` w jednej transakcji. Połączenie (`ConnectionStrings:Knowledge`) i adres Ollamy (`Embeddings:OllamaUrl`) w user-secrets wspólnych z `LegAid.Api`. Sprawdzenie: `python tools/embedding-test/test_postgres.py`.
 Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
 
 6. Dalej sekcje 3–5 niżej: `Search` w API, zapytania agentów, sprawdzanie powołań, ewaluacja i porównanie z wynikiem bazowym.

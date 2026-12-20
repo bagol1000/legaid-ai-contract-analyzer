@@ -10,7 +10,15 @@ using LegAid.KnowledgeBuilder.Sejm;
 // Uruchamiany ręcznie z katalogu repozytorium:
 //   dotnet run --project tools/LegAid.KnowledgeBuilder
 // Akty są w acts.json, pobrane pliki w tools/LegAid.KnowledgeBuilder/cache/.
+// Ładowanie gotowej bazy z embeddingami do Postgresa (DatabaseLoader.cs):
+//   dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj
 var root = FindRepositoryRoot();
+if (args is ["zaladuj"])
+{
+    await DatabaseLoader.RunAsync(root);
+    return;
+}
+
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 var acts = JsonSerializer.Deserialize<List<ActInfo>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "acts.json")), json)!;
 

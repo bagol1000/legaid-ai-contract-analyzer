@@ -11,6 +11,7 @@ Narzędzie pobiera teksty jednolite aktów z `tools/LegAid.KnowledgeBuilder/acts
 
 1. Testy narzędzia: `dotnet test tests/LegAid.KnowledgeBuilder.Tests`.
 2. Przebieg z katalogu repozytorium: `dotnet run --project tools/LegAid.KnowledgeBuilder`. PDF-y są w `tools/LegAid.KnowledgeBuilder/cache/` (poza gitem), więc ponowny przebieg pobiera tylko nowe akty.
+   Po przebudowie załaduj bazę do Postgresa: `dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj` (liczy wektory tylko zmienionych przepisów), potem `python tools/embedding-test/test_postgres.py`.
 3. Sprawdź `knowledge/raport.md`:
    - **„Porównanie z /struct”**: znane różnice to tylko KP art. 238–241³⁰ (dział przeniesiony do ustawy o układach zbiorowych) i prawo autorskie art. 15a (nie ma go w tekście). Każdą nową różnicę z „tylko w /struct” sprawdź w PDF-ie z `cache/`; zwykle to błąd czytnika albo parsera, a nie nowelizacja.
    - **„nie sprawdzono”**: API Sejmu czasem odrzuca zapytania („Request Rejected”). Narzędzie używa wtedy zapisu z `cache/*-references.json` i podaje jego datę; „nie sprawdzono” znaczy, że nie ma nawet zapisu. Nie obchodź blokady API (np. udając przeglądarkę), powtórz przebieg później.

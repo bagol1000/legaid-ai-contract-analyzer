@@ -8,6 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Bez .exe: Smart App Control w Windows blokuje niepodpisane exe, dotnet run startuje wtedy przez dotnet.exe -->
     <UseAppHost>false</UseAppHost>
+    <!-- Te same user-secrets co LegAid.Api: połączenie z bazą i adres Ollamy ustawia się raz -->
+    <UserSecretsId>6b3c8d29-78df-4d74-abc5-2488bf283ea4</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +18,13 @@
 
   <ItemGroup>
     <None Update="acts.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.1" />
+    <PackageReference Include="Npgsql" Version="11.0.0" />
+    <PackageReference Include="Pgvector" Version="0.3.2" />
   </ItemGroup>
 
 </Project>
