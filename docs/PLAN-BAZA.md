@@ -2,20 +2,19 @@
 
 Cel: analizator głównie umów o pracę, docelowo dowolnych umów, więc duża baza zamiast 20 artykułów. RAG zastąpi ADR-0003 (nowy ADR-0012). Źródło bazy opisuje ADR-0010, wybór brzmienia ADR-0009. Co już zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
 
-## Następne kroki (stan na 2026-12-10)
+## Następne kroki (stan na 2026-12-20)
 
 Ustalone:
-- Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Linux), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo.
+- Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Debian, GTX 1060 6 GB), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo. Instalacja: `SERWER.md`.
 - **Na razie bez trybu zapasowego**: gdy serwer z bazą jest niedostępny, RAG nie działa (ryzyko na pokazie).
 - **Wyszukiwanie** (ADR-0012): same wektory, 15 najlepszych przepisów; powołania („art. 101¹ KP”) wykrywa kod i dokłada je po etykiecie. Hybryda z pełnotekstowym odpadła, bo w teście pogorszyła wynik.
-- **Model embeddingów** (ADR-0012): `Qwen3-Embedding` (4B albo 8B) przez OpenRouter; później ewentualnie Ollama na serwerze albo `voyage-4`; przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać.
+- **Model embeddingów** (ADR-0012): `qwen3-embedding:4b` w Ollamie na tym samym serwerze (recall@15 0,994, 4 GB pamięci karty); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać. Później ewentualnie OpenRouter albo `voyage-4`.
 
 Do zrobienia teraz, po kolei:
-1. Konto OpenRouter i klucz w zmiennej `OPENROUTER_API_KEY`.
-2. Pomiar `qwen3-4b-or` i `qwen3-8b-or` (`python tools/embedding-test/test_embeddings.py qwen3-4b-or qwen3-8b-or`), wynik do `EWALUACJA-WYNIKI.md`, wybrana wersja i wymiar do ADR-0012.
-3. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony.
-4. PR z gałęzi `baza-przepisow-i-brzmienia` (zmiany z kroków 1–3 są na forku) po pomiarze z punktu 2.
-5. Schemat bazy i ładowanie (kroki 4–5 niżej), potem `Search` w API z wykrywaniem powołań (sekcja 3). Wykrywanie powołań jeszcze nie istnieje (skrypt testowy mierzy same wektory); do napisania w .NET z testami jednostkowymi, na bazie `KnowledgeLabel` i `IKnowledgeSource.Find`.
+1. Serwer według `SERWER.md`: Ollama z modelem, Postgres z pgvector, sprawdzenie z innego komputera w Tailscale.
+2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
+3. Schemat bazy i ładowanie (kroki 4–5 niżej): przeliczenie całej bazy przez Ollamę na serwerze, potem ten sam test 79 przypadków na Postgresie.
+4. `Search` w API z wykrywaniem powołań (sekcja 3). Wykrywanie powołań jeszcze nie istnieje (skrypt testowy mierzy same wektory); do napisania w .NET z testami jednostkowymi, na bazie `KnowledgeLabel` i `IKnowledgeSource.Find`.
 
 Kroki:
 1. **Zestaw testowy wyszukiwania** (zrobiony, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
@@ -25,9 +24,8 @@ Kroki:
    Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
    Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
    Mistral pominięty: darmowy tryb nie obejmuje API.
-3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `Qwen3-Embedding` przez OpenRouter, brak trybu zapasowego.
-   **Następny krok:** klucz OpenRoutera (`OPENROUTER_API_KEY`), pomiar `qwen3-4b-or` i `qwen3-8b-or` skryptem testowym, wybór wersji.
-4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding halfvec(N)` (N: 2560 dla 4B, 4096 dla 8B; bez indeksu przy kilku tysiącach rekordów), nazwa modelu.
+3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
+4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu przy kilku tysiącach rekordów), nazwa modelu.
 5. **Ładowanie bazy**: krok w narzędziu, który liczy embeddingi i zapisuje rekordy do Postgresa, przeliczając tylko zmienione.
 Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
 
@@ -71,7 +69,7 @@ Narzędzie `tools/LegAid.KnowledgeBuilder` jest gotowe (opis w `ZMIANY-BAZA.md`)
   - weryfikator: przepisy, które dostali recenzenci,
   - czat: pytanie i kilka ostatnich wiadomości.
 - `AgentMessages.Start(instrukcje, zapytanie)`: najpierw reguły i stały rdzeń (stały początek pod cache promptu), potem znalezione przepisy.
-- Ustawienia w `appsettings.json`: `Knowledge:TopK` (start: 15), model embeddingów i adres API; dane połączenia z bazą i klucz OpenRoutera w user-secrets.
+- Ustawienia w `appsettings.json`: `Knowledge:TopK` (start: 15), model embeddingów i adres Ollamy; dane połączenia z bazą w user-secrets.
 - **Pola rekordów, o których model musi wiedzieć** (reguły w `LegalAgentPrompts.KnowledgeRules`):
   - `part`/`parts`: długi artykuł jest w kilku rekordach z tą samą etykietą i dopiskiem `[część 2 z 9]`; dopisek nie jest przepisem, a powołanie to sama etykieta,
   - `changesNotInText`: akt ma nowelizację spoza tekstu jednolitego, więc przy jego przepisach trzeba dodać dopisek, że tekst może być nieaktualny, i kazać modelowi o tym wspomnieć,

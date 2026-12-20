@@ -10,9 +10,10 @@ Użycie:
     python tools/embedding-test/test_embeddings.py qwen3-0.6b --cpu-timing
     python tools/embedding-test/test_embeddings.py voyage-4 --slow   # Voyage bez metody płatności
     python tools/embedding-test/test_embeddings.py --summary   # tabela ze wszystkich wyników
+    python tools/embedding-test/test_embeddings.py qwen3-4b-ollama   # najpierw: ollama pull qwen3-embedding:4b
 
 Klucze API ze zmiennych środowiskowych: OPENAI_API_KEY, JINA_API_KEY, MISTRAL_API_KEY, VOYAGE_API_KEY,
-OPENROUTER_API_KEY.
+OPENROUTER_API_KEY. Adres Ollamy w OLLAMA_URL (domyślnie http://127.0.0.1:11434; `localhost` na Windowsie dodaje ok. 2 s do każdego żądania).
 Embeddingi bazy trafiają do cache/ obok skryptu (poza repo), więc kolejny przebieg ich nie liczy;
 przerwane liczenie przez API wznawia się od ostatniej zapisanej partii.
 """
@@ -50,7 +51,7 @@ QWEN_QUERY_PREFIX = f"Instruct: {QWEN_TASK}\nQuery:"
 @dataclass
 class ModelSpec:
     key: str
-    provider: str  # openai | jina | mistral | voyage | openrouter | local
+    provider: str  # openai | jina | mistral | voyage | openrouter | ollama | local
     model: str
     query_prefix: str = ""
     doc_prefix: str = ""
@@ -88,6 +89,25 @@ MODELS = {
             query_prefix=QWEN_QUERY_PREFIX,
             batch_chars=100_000,
             batch_items=64,
+        ),
+        # Qwen3 przez Ollamę (GGUF): tak liczyłby serwer z bazą. Adres w OLLAMA_URL (domyślnie lokalnie).
+        ModelSpec(
+            "qwen3-4b-ollama",
+            "ollama",
+            "qwen3-embedding:4b",
+            query_prefix=QWEN_QUERY_PREFIX,
+            batch_chars=40_000,
+            batch_items=16,
+            note="Ollama, domyślna kwantyzacja",
+        ),
+        ModelSpec(
+            "qwen3-4b-ollama-q8",
+            "ollama",
+            "qwen3-embedding:4b-q8_0",
+            query_prefix=QWEN_QUERY_PREFIX,
+            batch_chars=40_000,
+            batch_items=16,
+            note="Ollama, q8_0",
         ),
         ModelSpec(
             "stella-pl-8k",
@@ -184,6 +204,27 @@ def api_key(name):
     return key
 
 
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+
+
+def ollama_request(spec, chunk):
+    """Natywne /api/embed: `truncate: false`, żeby za długi tekst dał błąd zamiast cichego ucięcia,
+    i kontekst 8192 tokenów (najdłuższe rekordy mają ok. 1500)."""
+    payload = {"model": spec.model, "input": chunk, "truncate": False, "options": {"num_ctx": 8192}}
+    return f"{OLLAMA_URL}/api/embed", {}, payload
+
+
+def ollama_query_timing(spec, queries, n=20):
+    """Czas embeddingu jednego pytania przez Ollamę (mediana), tak jak pytałaby aplikacja."""
+    times = []
+    for q in queries[: n + 2]:
+        url, headers, payload = ollama_request(spec, [q])
+        t0 = time.perf_counter()
+        post_with_retry(url, headers, payload)
+        times.append((time.perf_counter() - t0) * 1000)
+    return statistics.median(times[2:])
+
+
 def embed_api(spec, texts, kind, partial_path):
     """kind: 'query' albo 'document'. Postęp zapisuje po każdej partii, więc przerwany przebieg można wznowić."""
     out = [None] * len(texts)
@@ -226,10 +267,15 @@ def embed_api(spec, texts, kind, partial_path):
             url = "https://api.voyageai.com/v1/embeddings"
             headers = {"Authorization": f"Bearer {api_key('VOYAGE_API_KEY')}"}
             payload = {"model": spec.model, "input": chunk, "input_type": kind}
+        elif spec.provider == "ollama":
+            url, headers, payload = ollama_request(spec, chunk)
         else:
             raise ValueError(spec.provider)
         data = post_with_retry(url, headers, payload)
-        items = sorted(data["data"], key=lambda d: d["index"])
+        if spec.provider == "ollama":
+            items = [{"embedding": e} for e in data["embeddings"]]
+        else:
+            items = sorted(data["data"], key=lambda d: d["index"])
         with open(partial_path, "a", encoding="utf-8") as f:
             for i, item in zip(idx, items):
                 out[i] = item["embedding"]
@@ -476,6 +522,9 @@ def run(spec, cpu_timing):
         gc.collect()
         torch.cuda.empty_cache()
         result["cpu_query_ms"] = cpu_query_timing(spec, [spec.query_prefix + q for q in queries])
+    if spec.provider == "ollama":
+        result["ollama_url"] = OLLAMA_URL
+        result["ollama_query_ms"] = ollama_query_timing(spec, [spec.query_prefix + q for q in queries])
 
     res_dir = CACHE / "results"
     res_dir.mkdir(parents=True, exist_ok=True)
@@ -500,6 +549,8 @@ def print_result(r):
         print(f"  {t:10s} n={s['n']:3d}  recall@10 {s['recall@10']:.3f}  MRR {s['mrr']:.3f}")
     if r.get("cpu_query_ms") is not None:
         print(f"  jedno pytanie na CPU: {r['cpu_query_ms']:.0f} ms (mediana)")
+    if r.get("ollama_query_ms") is not None:
+        print(f"  jedno pytanie przez Ollamę ({r['ollama_url']}): {r['ollama_query_ms']:.0f} ms (mediana)")
     print_misses(r["per_case"])
     h = r["hybrid"]
     print(f"  hybrydowo (RRF z BM25): recall@10 {h['recall@10']:.3f}  recall@20 {h['recall@20']:.3f}  MRR {h['mrr']:.3f}")
@@ -529,7 +580,12 @@ def print_summary():
     print("| Model | Wymiar | Recall@10 | MRR | Hybrydowo: recall@10 | Hybrydowo: MRR | Jedno pytanie na CPU |")
     print("|---|---|---|---|---|---|---|")
     for r in rows:
-        cpu = f"ok. {r['cpu_query_ms']:.0f} ms" if r.get("cpu_query_ms") else "API"
+        if r.get("cpu_query_ms"):
+            cpu = f"ok. {r['cpu_query_ms']:.0f} ms"
+        elif r.get("ollama_query_ms"):
+            cpu = f"Ollama: ok. {r['ollama_query_ms']:.0f} ms"
+        else:
+            cpu = "API"
         print(f"| `{r['model_id']}` | {r['dim']} | {r['recall@10']:.3f} | {r['mrr']:.3f} | "
               f"{r['hybrid']['recall@10']:.3f} | {r['hybrid']['mrr']:.3f} | {cpu} |")
     print(f"| samo BM25 | – | {text_only['recall@10']:.3f} | {text_only['mrr']:.3f} | – | – | – |")

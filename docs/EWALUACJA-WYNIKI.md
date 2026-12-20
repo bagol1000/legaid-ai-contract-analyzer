@@ -75,3 +75,15 @@ Ten sam zestaw, ale do wyniku wektorowego dochodzi wyszukiwanie pełnotekstowe p
 | `text-embedding-3-large` | 0,835 / 0,647 | **0,848** / **0,658** | 0,848 / 0,632 | 0,829 / 0,590 | 0,797 / 0,557 |
 
 RRF z równymi wagami pogarsza oba najlepsze modele. Pełnotekstowe bez odmiany słów słabo radzi sobie z polskimi pytaniami, a RRF daje mu taki sam głos jak wektorom. Mała waga (0,1–0,25) nieco podnosi recall@10, ale obniża MRR. W zestawie są tylko 3 przypadki z wprost powołanym przepisem, czyli takie, w których pełnotekstowe powinno pomagać najbardziej; takie przypadki lepiej obsłuży dokładne pobranie po etykiecie (`pobierz_przepis`, ADR-0011).
+
+## 2026-12-20: Qwen3-Embedding-4B przez Ollamę (ADR-0012)
+
+Ten sam skrypt i zestaw, model z Ollamy (GGUF, `/api/embed`, kontekst 8192, bez ucinania tekstu), tak jak liczyłby serwer z bazą. Pomiar na RTX 5060; czas jednego pytania to mediana z 20 żądań HTTP.
+
+| Wersja | Recall@10 | Recall@15 | MRR | Pamięć karty | Cała baza | Jedno pytanie |
+|---|---|---|---|---|---|---|
+| 8-bit (Python, test z 2026-12-09) | 0,949 | 0,994 | 0,819 | – | – | – |
+| Ollama `qwen3-embedding:4b` (Q4_K_M) | **0,981** | 0,994 | 0,815 | 4,0 GB | 15 min | 44 ms |
+| Ollama `qwen3-embedding:4b-q8_0` | 0,962 | 0,994 | 0,819 | 5,8 GB | 14 min | 46 ms |
+
+Kwantyzacja Q4 nie pogarsza wyszukiwania: różnice między wersjami to pojedyncze przypadki. Wszystkie trzy gubią poza piętnastką ten sam przepis (ustawa o ochronie praw lokatorów art. 6f). Wersja q8 z kontekstem 8192 nie zmieści się w 6 GB karty serwera, więc wybrana jest Q4. Hybryda z BM25 znów gorsza (recall@10 0,861).
