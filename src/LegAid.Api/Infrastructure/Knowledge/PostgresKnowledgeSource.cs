@@ -25,8 +25,9 @@ public sealed class PostgresKnowledgeSource(
     // Na GTX 1060 na serwerze taki kawałek liczy się ok. 8 s, krótkie pytanie ok. 0,25 s.
     public const int MaxQueryChars = 8000;
 
-    // Ponad 160 tys. znaków to już nie paragraf ani pytanie; dalszy tekst pomijamy, żeby nie zablokować serwera.
-    private const int MaxChunks = 20;
+    // Ponad 80 tys. znaków to już nie paragraf ani pytanie; dalszy tekst pomijamy, żeby nie blokować serwera
+    // (10 kawałków to ok. 85 s liczenia, poniżej 2 minut limitu żądania do Ollamy w Program.cs).
+    private const int MaxChunks = 10;
 
     // Rekordów na kawałek zapytania: części jednego artykułu i dwa brzmienia mają tę samą etykietę,
     // więc bierzemy z zapasem i dopiero z nich wybieramy topK różnych etykiet (jak tools/embedding-test/test_postgres.py).

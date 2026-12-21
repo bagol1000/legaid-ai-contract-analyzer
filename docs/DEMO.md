@@ -19,7 +19,7 @@ Albo tylko na bieżące okno: `$env:OpenAI__ApiKey = "sk-..."`.
    dotnet run
    ```
 
-   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: wczytano 22 przepisów`.
+   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: plik, wczytano 22 przepisów`.
 
 2. W przeglądarce otwieramy `http://localhost:5080`. Nad polem wpisywania są przyciski z pytaniami z listy niżej: kliknięcie wpisuje tekst, a wysyłamy go klawiszem Enter albo przyciskiem „Wyślij”. Czat pamięta rozmowę, więc po umowie najmu działa dopytanie „a co z § 7?” (też jest na przycisku). Odświeżenie strony zaczyna nową rozmowę.
 
