@@ -6,6 +6,7 @@ using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 // Udawany model: zapamiętuje, co dostał, i odpowiada tekstem z funkcji (JSON przy odpowiedziach strukturalnych).
@@ -22,7 +23,10 @@ internal sealed class FakeChatClient(Func<IReadOnlyList<ChatMessage>, string> re
         var list = messages.ToList();
         Calls.Enqueue(list);
         Options.Enqueue(options);
-        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, respond(list))));
+        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, respond(list)))
+        {
+            Usage = new UsageDetails { InputTokenCount = 100, OutputTokenCount = 10 },
+        });
     }
 
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
@@ -97,6 +101,19 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
         return Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>(
             [.. queries.Select(_ => (IReadOnlyList<KnowledgeFragment>)[.. Fragments.Where(f => !KnowledgeSelector.CoreLabels.Contains(f.Source))])]);
     }
+}
+
+// Logger, który zapamiętuje sformatowane komunikaty (np. zużycie tokenów).
+internal sealed class ListLogger<T> : ILogger<T>
+{
+    public ConcurrentQueue<string> Messages { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Messages.Enqueue(formatter(state, exception));
 }
 
 // Stała chwila, żeby testy nie zależały od dnia uruchomienia.

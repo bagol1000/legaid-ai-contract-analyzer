@@ -3,6 +3,8 @@ using LegAid.Api.Logic.ContractAnalysis;
 using LegAid.Api.Logic.Prompts;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 public class ContractAnalyzerTests
 {
@@ -98,8 +100,9 @@ public class ContractAnalyzerTests
         var knowledge = new BlockingKnowledgeSource();
         var chat = new FakeChatClient(messages => messages[0].Text == ContractAnalysisPrompts.Analyst ? throw new InvalidOperationException("OpenAI") : NoRisks);
         var analyzer = new ContractAnalyzer(new FakeAnonymizer(), TestAgents.Selector(knowledge),
-            new ContractAnalystAgent(chat, TestAgents.Messages()), new ClauseReviewerAgent(chat, TestAgents.Messages(), TestAgents.Tools),
-            new ReportVerifierAgent(chat, TestAgents.Messages()));
+            new ContractAnalystAgent(chat, TestAgents.Messages(), NullLogger<ContractAnalystAgent>.Instance),
+            new ClauseReviewerAgent(chat, TestAgents.Messages(), TestAgents.Tools, NullLogger<ClauseReviewerAgent>.Instance),
+            new ReportVerifierAgent(chat, TestAgents.Messages(), NullLogger<ReportVerifierAgent>.Instance));
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
@@ -147,6 +150,20 @@ public class ContractAnalyzerTests
         }
     }
 
+    // Zużycie tokenów każdego agenta w logu, żeby było widać koszt analizy umowy.
+    [Fact]
+    public async Task LogsTokenUsageOfEveryAgent()
+    {
+        var log = new ListLogger<ContractAnalyzer>();
+
+        await AnalyzeAsync(new FakeChatClient(Respond), Contract, log: log);
+
+        var usage = log.Messages.Where(m => m.Contains("100 tokenów wejścia, 10 tokenów wyjścia")).ToList();
+        Assert.Single(usage, m => m.StartsWith("Analityk"));
+        Assert.Equal(["Recenzent § 1", "Recenzent § 5", "Recenzent § 6"], usage.Where(m => m.StartsWith("Recenzent")).Select(m => m[..m.IndexOf(':')]).Order());
+        Assert.Single(usage, m => m.StartsWith("Weryfikator"));
+    }
+
     [Fact]
     public async Task SkipsVerifierWhenNoRisksFound()
     {
@@ -180,17 +197,31 @@ public class ContractAnalyzerTests
 
     private static string Risks(Risk risk) => JsonSerializer.Serialize(new { risks = new[] { risk } }, JsonSerializerOptions.Web);
 
+    // Komunikaty wszystkich agentów do jednego loggera testu (albo nigdzie).
+    private static ILogger<T> Logger<T>(ListLogger<ContractAnalyzer>? log) => log is null ? NullLogger<T>.Instance : new Forward<T>(log);
+
+    private sealed class Forward<T>(ListLogger<ContractAnalyzer> target) : ILogger<T>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            target.Messages.Enqueue(formatter(state, exception));
+    }
+
     private sealed record Risk(string Clause, string Problem, string[] LegalBasis, string Level, string Suggestion);
 
-    private static async Task<List<ContractAnalysisUpdate>> AnalyzeAsync(FakeChatClient chat, string contract, FakeKnowledgeSource? knowledge = null)
+    private static async Task<List<ContractAnalysisUpdate>> AnalyzeAsync(
+        FakeChatClient chat, string contract, FakeKnowledgeSource? knowledge = null, ListLogger<ContractAnalyzer>? log = null)
     {
         var messages = TestAgents.Messages();
         var analyzer = new ContractAnalyzer(
             new FakeAnonymizer(),
             TestAgents.Selector(knowledge ?? new FakeKnowledgeSource()),
-            new ContractAnalystAgent(chat, messages),
-            new ClauseReviewerAgent(chat, messages, TestAgents.Tools),
-            new ReportVerifierAgent(chat, messages));
+            new ContractAnalystAgent(chat, messages, Logger<ContractAnalystAgent>(log)),
+            new ClauseReviewerAgent(chat, messages, TestAgents.Tools, Logger<ClauseReviewerAgent>(log)),
+            new ReportVerifierAgent(chat, messages, Logger<ReportVerifierAgent>(log)));
 
         List<ContractAnalysisUpdate> updates = [];
         await foreach (var update in analyzer.AnalyzeAsync(contract))

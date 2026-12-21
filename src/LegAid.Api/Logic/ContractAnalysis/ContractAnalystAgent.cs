@@ -12,7 +12,7 @@ public sealed record ContractOverview(
     [property: Description("Brakujące istotne postanowienia, każde jednym zdaniem z etykietą przepisu")] List<string> MissingClauses);
 
 // Agent 1: czyta całą umowę, określa jej rodzaj, streszcza ją i wskazuje luki.
-public sealed class ContractAnalystAgent(IChatClient chatClient, AgentMessages agentMessages)
+public sealed class ContractAnalystAgent(IChatClient chatClient, AgentMessages agentMessages, ILogger<ContractAnalystAgent> logger)
 {
     public async Task<ContractOverview> AnalyzeAsync(
         string contractText, KnowledgeSelection knowledge, CancellationToken cancellationToken = default)
@@ -21,6 +21,7 @@ public sealed class ContractAnalystAgent(IChatClient chatClient, AgentMessages a
         messages.Add(new(ChatRole.User, contractText));
 
         var response = await chatClient.GetResponseAsync<ContractOverview>(messages, cancellationToken: cancellationToken);
+        logger.LogUsage("Analityk", response);
 
         return response.Result;
     }

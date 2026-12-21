@@ -7,7 +7,7 @@ using Microsoft.Extensions.AI;
 namespace LegAid.Api.Logic.ContractAnalysis;
 
 // Agent 3: sprawdza wszystkie zgłoszone problemy naraz, usuwa niepotwierdzone przepisami i duplikaty.
-public sealed class ReportVerifierAgent(IChatClient chatClient, AgentMessages agentMessages)
+public sealed class ReportVerifierAgent(IChatClient chatClient, AgentMessages agentMessages, ILogger<ReportVerifierAgent> logger)
 {
     public async Task<IReadOnlyList<ContractRisk>> VerifyAsync(
         ContractOverview overview,
@@ -29,6 +29,7 @@ public sealed class ReportVerifierAgent(IChatClient chatClient, AgentMessages ag
             """));
 
         var response = await chatClient.GetResponseAsync<RiskList>(messages, cancellationToken: cancellationToken);
+        logger.LogUsage("Weryfikator", response);
 
         return [.. response.Result.Risks.Select(r => r.ToRisk())];
     }

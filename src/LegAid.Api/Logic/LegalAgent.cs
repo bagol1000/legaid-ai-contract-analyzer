@@ -31,7 +31,7 @@ public sealed class LegalAgent(
         var (messages, selection) = await BuildMessagesAsync(message, history, cancellationToken);
         var response = await chatClient.GetResponseAsync(messages, Options(), cancellationToken);
 
-        LogUsage(response);
+        logger.LogUsage("Czat", response);
 
         return new LegalAgentAnswer(response.Text, response.ModelId,
             Unverified(response.Text, selection, response.Messages.SelectMany(m => m.Contents)));
@@ -56,7 +56,7 @@ public sealed class LegalAgent(
         }
 
         var response = updates.ToChatResponse();
-        LogUsage(response);
+        logger.LogUsage("Czat", response);
 
         // Etykiety sprawdzamy dopiero na całym tekście: tekstu już wysłanego nie da się poprawić, więc czat je oznacza.
         yield return new LegalAgentCompleted(Unverified(response.Text, selection, updates.SelectMany(u => u.Contents)));
@@ -103,11 +103,4 @@ public sealed class LegalAgent(
         var given = selection.Labels.Concat(CitationCheck.ToolBasis(contents)).ToHashSet();
         return CitationCheck.Unverified(CitationCheck.LabelsInText(answer), given);
     }
-
-    private void LogUsage(ChatResponse response) =>
-        logger.LogInformation(
-            "Model {Model}: {InputTokens} tokenów wejścia, {OutputTokens} tokenów wyjścia",
-            response.ModelId,
-            response.Usage?.InputTokenCount,
-            response.Usage?.OutputTokenCount);
 }
