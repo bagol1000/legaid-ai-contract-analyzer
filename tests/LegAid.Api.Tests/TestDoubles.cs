@@ -58,7 +58,11 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
     public IReadOnlyList<KnowledgeFragment> GetAll() =>
         [new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej.")];
 
-    public IReadOnlyList<KnowledgeFragment> Find(string label) => [.. GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label))];
+    public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<KnowledgeFragment>>([.. GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label))]);
+
+    public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
+        Task.FromResult(GetAll());
 }
 
 // Stała chwila, żeby testy nie zależały od dnia uruchomienia.

@@ -12,7 +12,7 @@ public static class KnowledgeEndpoints
 {
     public static IEndpointRouteBuilder MapKnowledgeEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/knowledge", Get)
+        app.MapGet("/api/knowledge", GetAsync)
             .WithTags("Przepisy")
             .WithName("GetKnowledgeArticle")
             .WithSummary("Treść przepisu z bazy po etykiecie, np. ?label=KC art. 484 § 2. Służy do podglądu przepisu w czacie.");
@@ -20,7 +20,8 @@ public static class KnowledgeEndpoints
         return app;
     }
 
-    private static Results<Ok<KnowledgeArticleResponse>, NotFound, ValidationProblem> Get(string? label, IKnowledgeSource knowledge)
+    private static async Task<Results<Ok<KnowledgeArticleResponse>, NotFound, ValidationProblem>> GetAsync(
+        string? label, IKnowledgeSource knowledge, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(label) || KnowledgeLabel.Normalize(label) is not { } normalized)
         {
@@ -30,7 +31,7 @@ public static class KnowledgeEndpoints
             });
         }
 
-        var fragments = knowledge.Find(label);
+        var fragments = await knowledge.FindAsync(label, cancellationToken);
         return fragments.Count == 0
             ? TypedResults.NotFound()
             : TypedResults.Ok(new KnowledgeArticleResponse(normalized, [.. fragments.Select(f => f.Text)]));
