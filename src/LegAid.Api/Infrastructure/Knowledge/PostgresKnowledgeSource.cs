@@ -1,0 +1,111 @@
+using LegAid.Api.Abstractions;
+using LegAid.Api.Model;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using Pgvector;
+using Pgvector.Npgsql;
+
+namespace LegAid.Api.Infrastructure.Knowledge;
+
+/// <summary>Ile przepisów jest w bazie i jakim modelem policzono ich wektory.</summary>
+public sealed record KnowledgeBaseInfo(int Count, IReadOnlyList<string> Models);
+
+// Duża baza przepisów w Postgresie z pgvector (ADR-0012, db/schema.sql), ładowana narzędziem tools/LegAid.KnowledgeBuilder.
+// Search: wektor pytania z Ollamy, 100 najbliższych rekordów na kawałek zapytania, z nich topK różnych etykiet.
+// Z długiego artykułu zwraca trafioną część i część 1 (wstęp); z krótkiego cały artykuł, także oba brzmienia.
+public sealed class PostgresKnowledgeSource(
+    NpgsqlDataSource db,
+    IEmbeddingGenerator<string, Embedding<float>> embeddings,
+    IOptions<EmbeddingOptions> options,
+    ILogger<PostgresKnowledgeSource> logger,
+    int maxQueryChars = PostgresKnowledgeSource.MaxQueryChars) : IKnowledgeSource
+{
+    // Kawałek zapytania: ok. 2,5 tys. tokenów, wyraźnie poniżej kontekstu modelu embeddingów (8192).
+    // Na GTX 1060 na serwerze taki kawałek liczy się ok. 8 s, krótkie pytanie ok. 0,25 s.
+    public const int MaxQueryChars = 8000;
+
+    // Ponad 160 tys. znaków to już nie paragraf ani pytanie; dalszy tekst pomijamy, żeby nie zablokować serwera.
+    private const int MaxChunks = 20;
+
+    // Rekordów na kawałek zapytania: części jednego artykułu i dwa brzmienia mają tę samą etykietę,
+    // więc bierzemy z zapasem i dopiero z nich wybieramy topK różnych etykiet (jak tools/embedding-test/test_postgres.py).
+    private const int Candidates = 100;
+
+    public static NpgsqlDataSource CreateDataSource(string connectionString)
+    {
+        var builder = new NpgsqlDataSourceBuilder(connectionString);
+        builder.UseVector();
+        return builder.Build();
+    }
+
+    public IReadOnlyList<KnowledgeFragment> GetAll() =>
+        throw new NotSupportedException("Duża baza przepisów nie mieści się w kontekście modelu; użyj SearchAsync albo FindAsync.");
+
+    public async Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default)
+    {
+        if (KnowledgeLabel.Normalize(label) is not { } normalized)
+            return [];
+
+        await using var command = db.CreateCommand("SELECT nr, label, text, part, parts FROM przepisy WHERE label = $1 ORDER BY nr");
+        command.Parameters.Add(new NpgsqlParameter { Value = normalized });
+        return [.. (await ReadRowsAsync(command, cancellationToken)).Select(r => r.Fragment)];
+    }
+
+    public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
+    {
+        var chunks = QueryChunks.Split(query, maxQueryChars);
+        if (chunks.Count > MaxChunks)
+        {
+            logger.LogWarning("Zapytanie ma {Length} znaków; szukam tylko w pierwszych {Chars}", query.Length, MaxChunks * maxQueryChars);
+            chunks = [.. chunks.Take(MaxChunks)];
+        }
+
+        // Instrukcja przed pytaniem jak przy pomiarze modelu (QWEN_QUERY_PREFIX w test_embeddings.py), bez spacji po „Query:”.
+        var prefix = $"Instruct: {options.Value.QueryInstruction}\nQuery:";
+        var vectors = await embeddings.GenerateAsync(chunks.Select(c => prefix + c), cancellationToken: cancellationToken);
+
+        List<SearchHit> hits = [];
+        foreach (var vector in vectors)
+        {
+            await using var nearest = db.CreateCommand(
+                "SELECT nr, label, embedding <=> $1 AS distance FROM przepisy ORDER BY distance LIMIT $2");
+            nearest.Parameters.Add(new NpgsqlParameter { Value = new HalfVector(Array.ConvertAll(vector.Vector.ToArray(), v => (Half)v)) });
+            nearest.Parameters.Add(new NpgsqlParameter { Value = Candidates });
+            await using var reader = await nearest.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                hits.Add(new SearchHit(reader.GetInt32(0), reader.GetString(1), reader.GetDouble(2)));
+        }
+
+        var best = SearchRanking.BestLabels(hits, topK);
+
+        // Krótki artykuł w całości (parts = 1, także drugie brzmienie), z długiego część 1 i trafiona część.
+        await using var command = db.CreateCommand(
+            "SELECT nr, label, text, part, parts FROM przepisy WHERE label = ANY($1) AND (parts = 1 OR part = 1 OR nr = ANY($2))");
+        command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Label).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Nr).ToArray() });
+        return SearchRanking.InRankOrder(await ReadRowsAsync(command, cancellationToken), best);
+    }
+
+    public async Task<KnowledgeBaseInfo> DescribeAsync(CancellationToken cancellationToken = default)
+    {
+        await using var command = db.CreateCommand(
+            "SELECT count(*), coalesce(array_agg(DISTINCT embedding_model), '{}') FROM przepisy");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        await reader.ReadAsync(cancellationToken);
+        return new KnowledgeBaseInfo((int)reader.GetInt64(0), reader.GetFieldValue<string[]>(1));
+    }
+
+    private static async Task<List<KnowledgeRow>> ReadRowsAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+    {
+        List<KnowledgeRow> rows = [];
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            rows.Add(new KnowledgeRow(reader.GetInt32(0),
+                new KnowledgeFragment(reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4))));
+        }
+
+        return rows;
+    }
+}
