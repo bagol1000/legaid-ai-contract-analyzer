@@ -90,7 +90,7 @@ public sealed class KnowledgeSelector(IKnowledgeSource source, IOptions<Knowledg
         if (!options.Value.Enabled)
             return KnowledgeSelection.Empty;
 
-        var requested = labels.Select(KnowledgeLabel.Normalize).OfType<string>().Except(CoreLabels).Distinct();
+        var requested = CitationCheck.Labels(labels).Except(CoreLabels);
         return Compose(await source.FindManyAsync([.. CoreLabels, .. requested], cancellationToken), []);
     }
 

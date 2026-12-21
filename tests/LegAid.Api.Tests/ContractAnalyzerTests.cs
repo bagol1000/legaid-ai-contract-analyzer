@@ -87,7 +87,64 @@ public class ContractAnalyzerTests
         var report = Assert.IsType<ContractAnalysisCompleted>((await AnalyzeAsync(chat, Contract))[^1]).Report;
 
         Assert.Equal(["KC art. 484 § 1"], report.Risks[0].LegalBasis.Skip(1));
-        Assert.Equal(["KC art. 484", "KC art. 9999", "Ustawa o ochronie praw lokatorów art. 6"], report.UnverifiedLabels);
+        Assert.Equal(["KC art. 484", "KC art. 9999"], report.UnverifiedLabels);
+        Assert.Equal(["Ustawa o ochronie praw lokatorów art. 6"], report.UnverifiedMissingClauseLabels);
+    }
+
+    // Gdy analityk zawiedzie, wyszukiwanie dla paragrafów (wektory w Ollamie) jest przerywane, a nie liczy się dalej.
+    [Fact]
+    public async Task AnalystFailureCancelsParagraphSearch()
+    {
+        var knowledge = new BlockingKnowledgeSource();
+        var chat = new FakeChatClient(messages => messages[0].Text == ContractAnalysisPrompts.Analyst ? throw new InvalidOperationException("OpenAI") : NoRisks);
+        var analyzer = new ContractAnalyzer(new FakeAnonymizer(), TestAgents.Selector(knowledge),
+            new ContractAnalystAgent(chat, TestAgents.Messages()), new ClauseReviewerAgent(chat, TestAgents.Messages(), TestAgents.Tools),
+            new ReportVerifierAgent(chat, TestAgents.Messages()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in analyzer.AnalyzeAsync(Contract)) { }
+        });
+
+        Assert.True(await knowledge.ManyCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    // Wyszukiwanie wielu zapytań czeka, aż ktoś je anuluje; pojedyncze odpowiada od razu.
+    private sealed class BlockingKnowledgeSource : LegAid.Api.Abstractions.IKnowledgeSource
+    {
+        private readonly FakeKnowledgeSource _inner = new();
+
+        public TaskCompletionSource<bool> ManyCancelled { get; } = new();
+
+        public IReadOnlyList<KnowledgeFragment> GetAll() => _inner.GetAll();
+
+        public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
+            _inner.FindAsync(label, cancellationToken);
+
+        public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default) =>
+            _inner.FindManyAsync(labels, cancellationToken);
+
+        public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
+            _inner.SearchAsync(query, topK, cancellationToken);
+
+        public async Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+            IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default)
+        {
+            if (queries.Count == 1)
+                return await _inner.SearchManyAsync(queries, cancellationToken);
+
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                ManyCancelled.TrySetResult(true);
+                throw;
+            }
+
+            return [];
+        }
     }
 
     [Fact]

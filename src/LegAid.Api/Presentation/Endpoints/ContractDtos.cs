@@ -19,7 +19,8 @@ public sealed record ContractRiskDto(string Clause, string Problem, IReadOnlyLis
 
 /// <param name="RemovedPersonalData">Ile danych osobowych danego rodzaju usunięto przed analizą, np. "person": 2.</param>
 /// <param name="AnonymizedText">Tekst umowy po anonimizacji; czat dopisuje go do historii rozmowy.</param>
-/// <param name="UnverifiedLabels">Etykiety przepisów, których agent nie dostał, np. "KP art. 151¹"; czat je oznacza.</param>
+/// <param name="UnverifiedLabels">Etykiety przepisów w ryzykach, których agent nie dostał, np. "KP art. 151¹"; czat je oznacza.</param>
+/// <param name="UnverifiedMissingClauseLabels">To samo w brakujących postanowieniach.</param>
 public sealed record ContractReportDto(
     string ContractType,
     string Summary,
@@ -27,7 +28,8 @@ public sealed record ContractReportDto(
     IReadOnlyList<string> MissingClauses,
     IReadOnlyDictionary<string, int> RemovedPersonalData,
     string AnonymizedText,
-    IReadOnlyList<string> UnverifiedLabels)
+    IReadOnlyList<string> UnverifiedLabels,
+    IReadOnlyList<string> UnverifiedMissingClauseLabels)
 {
     public static ContractReportDto From(ContractReport report) => new(
         report.ContractType,
@@ -36,5 +38,6 @@ public sealed record ContractReportDto(
         report.MissingClauses,
         report.RemovedPersonalData.ToDictionary(p => AnalysisProgressDto.Name(p.Key), p => p.Value),
         report.AnonymizedText,
-        report.UnverifiedLabels);
+        report.UnverifiedLabels,
+        report.UnverifiedMissingClauseLabels);
 }

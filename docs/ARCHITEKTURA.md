@@ -19,13 +19,14 @@ src/LegAid.Api/
 │   ├── IKnowledgeSource.cs    źródło przepisów: GetAll (tylko plik), FindAsync, FindManyAsync, SearchAsync
 │   └── ILegalAgent.cs
 ├── Logic/                 co system robi
-│   ├── AgentMessages.cs       wspólny początek rozmowy agentów: instrukcje + przepisy + dzisiejsza data
+│   ├── AgentMessages.cs       wspólny początek rozmowy agentów: instrukcje, reguły ze stałym rdzeniem, przepisy dobrane do sprawy, data
 │   ├── LegalAgent.cs          agent czatu
 │   ├── KnowledgeOptions.cs    baza: włączona, źródło (File albo Postgres), TopK, MaxCitations
 │   ├── Knowledge/             przepisy dla zapytania (ADR-0012)
 │   │   ├── CitationDetector.cs    powołania w tekście („art. 101¹ KP”) → etykiety z bazy
 │   │   ├── ActNames.cs            nazwy aktów z acts.json w zapisach z umów („Kodeksu pracy”, „ustawy o …”)
-│   │   └── KnowledgeSelector.cs   stały rdzeń + powołane + wyszukane, bez duplikatów
+│   │   ├── KnowledgeSelector.cs   stały rdzeń + powołane + wyszukane, bez duplikatów (czat, paragrafy umowy, weryfikator)
+│   │   └── CitationCheck.cs       etykiety w odpowiedzi, których agent nie dostał (do oznaczenia)
 │   ├── ClockOptions.cs        stała „dzisiejsza” data dla ewaluacji i pokazu (Clock:Today)
 │   ├── PolishFormat.cs        daty, lata i kwoty po polsku
 │   ├── Tools/                 obliczenia dla modelu (ADR-0011): LegalCalculations, LegalTools, MinimumWageOptions
@@ -60,7 +61,7 @@ src/LegAid.Api/
 
 Testy są w `tests/LegAid.Api.Tests` (jednostkowe i całego API z udawanym modelem), a ewaluacja na prawdziwym modelu w `tests/LegAid.Eval`.
 
-Dużą bazę przepisów buduje osobne narzędzie w `tools/`, uruchamiane ręcznie: `LegAid.KnowledgeBuilder.Core` (PDF z API Sejmu → artykuły z dopiskami o brzmieniu, bez sieci) i `LegAid.KnowledgeBuilder` (pobieranie, zapis `knowledge/`). Testy: `tests/LegAid.KnowledgeBuilder.Tests`. API czyta ją z Postgresa (`Knowledge:Source` = `Postgres`, `SERWER.md`), ale agenci dostają jeszcze małą bazę z pliku; przepisy z wyszukiwania dostaną w etapie 2 RAG (`PLAN-BAZA.md`). Plan: `PLAN-BAZA.md`, co zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
+Dużą bazę przepisów buduje osobne narzędzie w `tools/`, uruchamiane ręcznie: `LegAid.KnowledgeBuilder.Core` (PDF z API Sejmu → artykuły z dopiskami o brzmieniu, bez sieci) i `LegAid.KnowledgeBuilder` (pobieranie, zapis `knowledge/`). Testy: `tests/LegAid.KnowledgeBuilder.Tests`. API czyta ją z Postgresa (`Knowledge:Source` = `Postgres`, domyślnie; `SERWER.md`), a każdy agent dostaje stały rdzeń i przepisy dobrane do swojego zapytania (ADR-0012). Mała baza z pliku (`File`) zostaje dla testów i pracy bez VPN. Plan: `PLAN-BAZA.md`, co zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
 
 Powtarzalne czynności przy pracy nad projektem (ewaluacja, przebudowa bazy) opisują skille Claude Code w `.claude/skills/`.
 
@@ -68,13 +69,15 @@ Powtarzalne czynności przy pracy nad projektem (ewaluacja, przebudowa bazy) opi
 
 ```
 PDF/DOCX → DocumentTextExtractor → RegexAnonymizer → ClauseSplitter
-         → analityk (cała umowa: rodzaj, streszczenie, luki)
-         → recenzenci (każdy paragraf osobno, do 4 naraz)
-         → weryfikator (usuwa niepotwierdzone i duplikaty)
-         → raport, na bieżąco przez SSE
+         → analityk (cała umowa: rodzaj, streszczenie, luki; przepisy szukane po początku umowy)
+         → recenzenci (każdy paragraf osobno, do 4 naraz; przepisy szukane po paragrafie)
+         → weryfikator (usuwa niepotwierdzone i duplikaty; dostaje przepisy powołane w problemach)
+         → raport z oznaczonymi przepisami, których agent nie dostał, na bieżąco przez SSE
 ```
 
-Każdy agent to zwykła klasa z `IChatClient`, a odpowiedź dostaje jako JSON według schematu. Kolejnością steruje kod w `ContractAnalyzer`, a nie model.
+Każdy agent to zwykła klasa z `IChatClient`, a odpowiedź dostaje jako JSON według schematu. Kolejnością steruje kod w `ContractAnalyzer`, a nie model. Wektory paragrafów (Ollama) liczą się w tym samym czasie, w którym pracuje analityk.
+
+Czat szuka przepisów po bieżącym i poprzednim pytaniu i dokłada przepisy powołane w rozmowie i we wcześniejszych odpowiedziach (`PLAN-BAZA.md`, etap 2).
 
 ## Warstwy
 
@@ -98,7 +101,7 @@ Tylko `Program.cs` zna wszystkie warstwy. Tam jest wybierana implementacja każd
 ## Zasady
 
 - **Wejście do systemu to prezentacja, wyjście to infrastruktura.** Nasze API i czat są w `Presentation`, a wywołania OpenAI i czytanie pliku w infrastrukturze.
-- **Logika zna tylko interfejsy.** `LegalAgent` dostaje `IKnowledgeSource` i `IChatClient` (interfejs z biblioteki Microsoft.Extensions.AI). Plik z przepisami można zamienić na bazę wektorową, a OpenAI na model z PCSS. Wtedy zmienia się tylko `Program.cs` i dochodzi nowa klasa w `Infrastructure`.
+- **Logika zna tylko interfejsy.** `LegalAgent` dostaje `KnowledgeSelector` (nad `IKnowledgeSource`) i `IChatClient` (interfejs z biblioteki Microsoft.Extensions.AI). Plik z przepisami można zamienić na bazę wektorową, a OpenAI na model z PCSS. Wtedy zmienia się tylko `Program.cs` i dochodzi nowa klasa w `Infrastructure`.
 - **API ma własne DTO.** `ChatTurnDto` z rolą jako tekst `"user"` lub `"assistant"` to format JSON-a, a `ChatTurn` z enumem to model, z którym pracuje agent. Endpoint tłumaczy jedno na drugie, więc zmiana formatu API nie zmienia logiki.
 - **Interfejs tylko tam, gdzie coś realnie się wymienia** albo potrzebna jest atrapa do testów. Nie robimy interfejsu do każdej klasy.
 

@@ -295,6 +295,7 @@
   .risk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
   .clause { font-size: 19px; font-weight: 600; }
   .bot .risk p { margin: 0 0 .75em; }
+  .bot .risk .basis { color: var(--muted); font: 400 13.5px/1.6 var(--sans); }
   .bot .fix p {
     margin: 2px 0 0;
     padding: 8px 12px;
@@ -398,9 +399,14 @@
 
   // Etykieta w postaci, w jakiej serwer zgłasza przepisy niezweryfikowane: akt + art./§ + numer, bez ustępu i punktu
   // (np. "KP art. 151¹ § 1" → "KP art. 151¹"). Ten sam wzorzec co po stronie serwera.
+  // Akt nie zaczyna się od „art.” ani „§”; zapis „art. 30 § 1 KP” (numer przed aktem) też daje „KP art. 30”.
   function normalizeLabel(text) {
-    const match = text.trim().match(/^(?<act>.+?),? (?<unit>art\.|§) (?<num>\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*)/);
-    return match ? `${match.groups.act} ${match.groups.unit} ${match.groups.num}` : null;
+    const num = "\\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*";
+    const trimmed = text.trim();
+    const match = trimmed.match(new RegExp(`^(?!(?:art\\.|§)\\s)(?<act>.+?),? (?<unit>art\\.|§) (?<num>${num})`));
+    if (match) return `${match.groups.act} ${match.groups.unit} ${match.groups.num}`;
+    const reversed = trimmed.match(new RegExp(`^art\\. (?<num>${num})(?:\\s+(?:§|ust\\.|pkt|lit\\.)\\s*\\S+)*\\s+(?<act>\\S.*)$`));
+    return reversed ? `${reversed.groups.act} art. ${reversed.groups.num}` : null;
   }
 
   const unverifiedTitle = "Asystent nie dostał treści tego przepisu i mógł podać go z pamięci. Sprawdź go samodzielnie.";
@@ -686,7 +692,14 @@
       .join("");
 
     // Przepisy, których analiza nie dostała w materiale źródłowym.
+    // Osobno dla ryzyk (względem przepisów weryfikatora) i brakujących postanowień (względem przepisów analityka).
     const unverified = new Set(report.unverifiedLabels ?? []);
+    const unverifiedMissing = new Set(report.unverifiedMissingClauseLabels ?? []);
+
+    // Podstawa prawna jako klikalne etykiety, żeby było widać i oznaczenie, i treść przepisu.
+    const basis = risk => risk.legalBasis?.length
+      ? `<p class="basis">Podstawa prawna: ${risk.legalBasis.map(b => inline(`[${b}]`, unverified)).join(", ")}</p>`
+      : "";
 
     const risks = sortedRisks(report).map(risk => `
       <article class="risk level-${risk.level}">
@@ -695,11 +708,12 @@
           <span class="pill">${levels[risk.level].label}</span>
         </div>
         <p>${lines(risk.problem, unverified)}</p>
+        ${basis(risk)}
         <div class="fix"><span class="label">Proponowane brzmienie</span><p>${lines(risk.suggestion, unverified)}</p></div>
       </article>`).join("");
 
     const missing = report.missingClauses.length
-      ? `<h3>Brakujące postanowienia</h3><ul>${report.missingClauses.map(c => `<li>${inline(c, unverified)}</li>`).join("")}</ul>`
+      ? `<h3>Brakujące postanowienia</h3><ul>${report.missingClauses.map(c => `<li>${inline(c, unverifiedMissing)}</li>`).join("")}</ul>`
       : "";
 
     return `

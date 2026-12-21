@@ -19,6 +19,10 @@ public sealed class LegalAgent(
     // Ostatnie wiadomości rozmowy, które dostaje model; starsze pomijamy, żeby nie rósł koszt.
     private const int MaxHistoryTurns = 20;
 
+    // Poprzednie pytanie szukamy jeszcze raz tylko, gdy jest krótkie: po analizie umowy czat dopisuje do rozmowy całą umowę,
+    // a jej wektor liczyłby się dziesiątki sekund dla kilku przepisów (przepisy z raportu i tak wracają jako zapamiętane).
+    private const int MaxPreviousQueryChars = 1000;
+
     public async Task<LegalAgentAnswer> AskAsync(
         string message,
         IReadOnlyList<ChatTurn>? history = null,
@@ -74,11 +78,12 @@ public sealed class LegalAgent(
         // Wariant D (docs/PLAN-BAZA.md): bieżące pytanie, poprzednie pytanie na dopytania typu „a co z § 7?”, powołania wprost
         // z całej rozmowy i przepisy powołane we wcześniejszych odpowiedziach (także w raporcie z umowy), najnowsze najpierw.
         // Wszystko z tekstu po anonimizacji.
-        var userTexts = turns.Where(t => t.Role == ChatTurnRole.User).Select(t => t.Text).ToList();
+        // Powołania: najpierw z bieżącego pytania, potem z wcześniejszych, od najnowszych (limit Knowledge:MaxCitations).
+        var userTexts = turns.Where(t => t.Role == ChatTurnRole.User).Select(t => t.Text).Reverse().ToList();
         var selection = await knowledge.SelectAsync(new KnowledgeRequest(question)
         {
-            PreviousQuery = userTexts.LastOrDefault(),
-            CitationText = string.Join("\n", [.. userTexts, question]),
+            PreviousQuery = userTexts.FirstOrDefault() is { Length: <= MaxPreviousQueryChars } previous ? previous : null,
+            CitationText = string.Join("\n", [question, .. userTexts]),
             Remembered = [.. turns.Where(t => t.Role == ChatTurnRole.Assistant).Reverse().SelectMany(t => CitationCheck.LabelsInText(t.Text))],
         }, cancellationToken);
 

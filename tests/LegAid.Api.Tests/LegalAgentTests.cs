@@ -58,6 +58,26 @@ public class LegalAgentTests
         Assert.Contains("KP art. 36", Assert.Single(_knowledge.Finds));
     }
 
+    // Powołania z bieżącego pytania mają pierwszeństwo przed wcześniejszymi (limit Knowledge:MaxCitations).
+    [Fact]
+    public async Task CitationsInQuestionComeFirst()
+    {
+        var contract = string.Join("\n", Enumerable.Range(1, 12).Select(i => $"§ {i}. Zgodnie z art. {i} KP."));
+
+        await CreateAgent().AskAsync("A co mówi art. 94 KP?", [new(ChatTurnRole.User, contract), new(ChatTurnRole.Assistant, "Raport.")]);
+
+        Assert.Equal("KP art. 94", Assert.Single(_knowledge.Finds).Except(LegAid.Api.Logic.Knowledge.KnowledgeSelector.CoreLabels).First());
+    }
+
+    // Poprzednie „pytanie” bywa całą umową (po analizie czat dopisuje ją do rozmowy): tylko krótkie pytania szukamy jeszcze raz.
+    [Fact]
+    public async Task LongPreviousTurnIsNotSearchedAgain()
+    {
+        await CreateAgent().AskAsync("a co z kaucją?", [new(ChatTurnRole.User, new string('x', 5000)), new(ChatTurnRole.Assistant, "Raport.")]);
+
+        Assert.Equal(["a co z kaucją?"], _knowledge.Searches.Select(s => s.Text));
+    }
+
     [Fact]
     public async Task SearchesAnonymizedText()
     {

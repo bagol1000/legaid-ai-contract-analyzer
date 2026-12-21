@@ -35,8 +35,22 @@ public sealed class ContractAnalyzer(
         var analystKnowledge = await knowledge.SelectAsync(new KnowledgeRequest(Beginning(text)) { CitationText = text }, cancellationToken);
         // Przepisy dla paragrafów liczą się (wektory w Ollamie) w tym samym czasie, w którym pracuje analityk; zapytanie bez rodzaju
         // umowy, bo ten zna dopiero analityk, a paragrafy zwykle same go zdradzają („Pracownik”, „Najemca”).
-        var clauseKnowledge = knowledge.SelectManyAsync([.. clauses.Select(c => c.Text)], cancellationToken);
-        var overview = await analyst.AnalyzeAsync(text, analystKnowledge, cancellationToken);
+        using var clauseCancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var clauseKnowledge = knowledge.SelectManyAsync([.. clauses.Select(c => c.Text)], clauseCancel.Token);
+        ContractOverview overview;
+        try
+        {
+            overview = await analyst.AnalyzeAsync(text, analystKnowledge, cancellationToken);
+        }
+        catch
+        {
+            // Analiza i tak się nie uda: przerywamy wyszukiwanie dla paragrafów (wektory w Ollamie) i odbieramy jego wynik,
+            // żeby wyjątek z niego nie został nieobsłużony.
+            await clauseCancel.CancelAsync();
+            _ = clauseKnowledge.ContinueWith(t => t.Exception, TaskScheduler.Default);
+            throw;
+        }
+
         var clauseSelections = await clauseKnowledge;
 
         yield return new ContractAnalysisProgress(ContractAnalysisStage.Reviewing, 0, clauses.Count);
@@ -55,7 +69,7 @@ public sealed class ContractAnalyzer(
         yield return new ContractAnalysisProgress(ContractAnalysisStage.Verifying, 0, 1);
         // Weryfikator nie szuka: dostaje rdzeń i treść przepisów powołanych w zgłoszonych problemach.
         var verifierKnowledge = risks.Count > 0
-            ? await knowledge.SelectByLabelsAsync(risks.SelectMany(r => r.LegalBasis.Concat(CitationCheck.LabelsInText(r.Problem))), cancellationToken)
+            ? await knowledge.SelectByLabelsAsync(risks.SelectMany(CitationCheck.Labels), cancellationToken)
             : KnowledgeSelection.Empty;
         var verified = await verifier.VerifyAsync(overview, risks, verifierKnowledge, cancellationToken);
 
@@ -66,7 +80,8 @@ public sealed class ContractAnalyzer(
             overview.MissingClauses,
             anonymized.Removed,
             text,
-            [.. Unverified(verified, verifierKnowledge), .. Unverified(overview.MissingClauses, analystKnowledge)]));
+            Unverified(verified.SelectMany(CitationCheck.Labels), verifierKnowledge),
+            Unverified(overview.MissingClauses.SelectMany(CitationCheck.LabelsInText), analystKnowledge)));
 
         async Task<IReadOnlyList<ContractRisk>> ReviewAsync(ContractClause clause, KnowledgeSelection clauseKnowledge)
         {
@@ -92,11 +107,7 @@ public sealed class ContractAnalyzer(
         return text[..(end > 0 ? end : AnalystQueryChars)];
     }
 
-    // Etykiety ryzyk (podstawa prawna i opis), których weryfikator nie dostał; bez bazy nic do sprawdzenia.
-    private static IEnumerable<string> Unverified(IReadOnlyList<ContractRisk> risks, KnowledgeSelection given) =>
-        given.All.Count == 0 ? [] :
-            CitationCheck.Unverified(risks.SelectMany(r => r.LegalBasis.Concat(CitationCheck.LabelsInText(r.Problem))), given.Labels);
-
-    private static IEnumerable<string> Unverified(IReadOnlyList<string> missingClauses, KnowledgeSelection given) =>
-        given.All.Count == 0 ? [] : CitationCheck.Unverified(missingClauses.SelectMany(CitationCheck.LabelsInText), given.Labels);
+    // Etykiety, których agent nie dostał; bez bazy (albo bez ryzyk do weryfikacji) nic do sprawdzenia.
+    private static IReadOnlyList<string> Unverified(IEnumerable<string> labels, KnowledgeSelection given) =>
+        given.All.Count == 0 ? [] : CitationCheck.Unverified(labels, given.Labels);
 }

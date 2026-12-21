@@ -20,6 +20,7 @@ public static partial class KnowledgeLabel
         return match.Success ? match.Groups["act"].Value : null;
     }
 
-    [GeneratedRegex(@"^(?<act>.+?),? (?<unit>art\.|§) (?<num>\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*)")]
+    // Akt nie zaczyna się od „art.” ani „§”: w „art. 30 § 1 KP” aktem nie jest „art. 30”.
+    [GeneratedRegex(@"^(?!(?:art\.|§)\s)(?<act>.+?),? (?<unit>art\.|§) (?<num>\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*)")]
     private static partial Regex Pattern();
 }

@@ -24,6 +24,15 @@ public class KnowledgeLabelTests
         Assert.Equal(expected, KnowledgeLabel.Act(label));
     }
 
+    // „art. 30 § 1 KP” to nie akt „art. 30” z paragrafem 1.
+    [Theory]
+    [InlineData("art. 30 § 1 KP")]
+    [InlineData("§ 5 umowy § 2")]
+    public void ArticleOrParagraphIsNotActName(string label)
+    {
+        Assert.Null(KnowledgeLabel.Normalize(label));
+    }
+
     [Fact]
     public void TextWithoutArticleIsNotLabel()
     {

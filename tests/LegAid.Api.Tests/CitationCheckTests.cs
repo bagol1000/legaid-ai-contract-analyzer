@@ -15,6 +15,22 @@ public class CitationCheckTests
         Assert.Equal(["KP art. 151¹", "KP art. 30"], labels);
     }
 
+    // Inne zapisy tego samego przepisu dają etykietę z bazy, a nie inny artykuł.
+    [Theory]
+    [InlineData("[art. 30 § 1 KP]", "KP art. 30")]
+    [InlineData("[KP art. 18³a]", "KP art. 18³ᵃ")]
+    [InlineData("[KP art. 151^1]", "KP art. 151¹")]
+    public void OtherNotationsGiveBaseLabel(string text, string expected)
+    {
+        Assert.Equal([expected], CitationCheck.LabelsInText(text));
+    }
+
+    [Fact]
+    public void LabelsNormalizesOtherNotations()
+    {
+        Assert.Equal(["KP art. 18³ᵃ", "KP art. 30", "Ustawa o czymś art. 5"], CitationCheck.Labels(["KP art. 18³a", "art. 30 § 1 KP", "Ustawa o czymś art. 5"]));
+    }
+
     // Etykieta nieznanego aktu też jest sprawdzana (model mógł ją wymyślić).
     [Fact]
     public void UnknownActInBracketsIsLabel()
@@ -25,7 +41,7 @@ public class CitationCheckTests
     [Fact]
     public void UnverifiedAreLabelsAgentDidNotGet()
     {
-        var unverified = CitationCheck.Unverified(["KP art. 151¹ § 2", "KC art. 999", "KC art. 999", "nie przepis"], new HashSet<string> { "KP art. 151¹" });
+        var unverified = CitationCheck.Unverified(["KP art. 151^1 § 2", "KC art. 999", "KC art. 999", "nie przepis"], new HashSet<string> { "KP art. 151¹" });
 
         Assert.Equal(["KC art. 999"], unverified);
     }

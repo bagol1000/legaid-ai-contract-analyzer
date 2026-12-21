@@ -11,17 +11,23 @@ namespace LegAid.Api.Logic.Knowledge;
 public static partial class CitationCheck
 {
     // Etykiety z nawiasów kwadratowych w tekście modelu („[KP art. 151¹ § 1]” → „KP art. 151¹”), bez powtórzeń.
-    // Najpierw zapis etykiety z bazy (także nieznanego aktu, który model mógł wymyślić), potem inne zapisy („[art. 30 KP]”).
     public static IReadOnlyList<string> LabelsInText(string text) =>
+        Labels(Brackets().Matches(text).Select(m => m.Groups[1].Value));
+
+    // Etykiety w zapisie z bazy z etykiet albo powołań w dowolnym zapisie („art. 30 § 1 KP”, „KP art. 18³a”, „KP art. 151^1”),
+    // bez powtórzeń. Najpierw CitationDetector (zna akty z bazy i zapisy numerów), a gdy nic nie znajdzie, sama etykieta:
+    // nieznany akt też jest sprawdzany, bo model mógł go wymyślić.
+    public static IReadOnlyList<string> Labels(IEnumerable<string> texts) =>
     [
-        .. Brackets().Matches(text)
-            .SelectMany(m => KnowledgeLabel.Normalize(m.Groups[1].Value) is { } label ? [label] : CitationDetector.Find(m.Groups[1].Value))
+        .. texts.SelectMany(text => CitationDetector.Find(text) is { Count: > 0 } found
+                ? found
+                : KnowledgeLabel.Normalize(text) is { } label ? [label] : [])
             .Distinct(),
     ];
 
     // Etykiety (w dowolnym zapisie), których nie ma wśród otrzymanych; bez powtórzeń, w kolejności wystąpienia.
     public static IReadOnlyList<string> Unverified(IEnumerable<string> labels, IReadOnlySet<string> given) =>
-        [.. labels.Select(KnowledgeLabel.Normalize).OfType<string>().Where(label => !given.Contains(label)).Distinct()];
+        [.. Labels(labels).Where(label => !given.Contains(label))];
 
     // Przepisy wskazane przez narzędzia do obliczeń (CalculationResult.Basis) w wynikach wywołań: liczą się jak otrzymane,
     // bo wynik policzył kod według tych przepisów. Wynik bywa obiektem albo JSON-em, zależnie od tego, kto go przekazuje.
@@ -38,6 +44,10 @@ public static partial class CitationCheck
             .Select(KnowledgeLabel.Normalize).OfType<string>()
             .Distinct(),
     ];
+
+    // Etykiety ryzyka, których weryfikator mógł potrzebować i które sprawdzamy: podstawa prawna, opis i proponowane brzmienie.
+    public static IReadOnlyList<string> Labels(ContractRisk risk) =>
+        Labels([.. risk.LegalBasis, .. LabelsInText(risk.Problem), .. LabelsInText(risk.Suggestion)]);
 
     private static JsonElement? Basis(JsonElement json)
     {
