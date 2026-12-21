@@ -1,6 +1,6 @@
 # ADR-0003: Mała baza przepisów w pliku tekstowym, cała w kontekście
 
-- Status: Zaakceptowana
+- Status: Zastąpiona przez ADR-0012
 - Data: 2026-11-05
 - Decydenci: Adam Bagiński, Krzysztof Dąbrowski, Adam Drogowski
 

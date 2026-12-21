@@ -12,10 +12,10 @@ Ustalone:
 
 Do zrobienia teraz, po kolei:
 1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Ollama z modelem na serwerze też działa (GPU, ok. 230 ms na pytanie przez Tailscale).
-2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
+2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”); ADR-0012 zaakceptowany 2026-12-21, ADR-0003 zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
 3. Wektory z serwera zgadzają się z zapisanymi w bazie (podobieństwo 0,9998, ten sam plik modelu); test z pytaniami liczonymi na serwerze: recall@15 0,994.
 4. RAG w API (sekcja 3), w trzech etapach, każdy osobnym PR-em:
-   - **Etap 1, aplikacja widzi bazę:** `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (domyślnie Postgres; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów.
+   - **Etap 1, aplikacja widzi bazę:** `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (w etapie 1 domyślnie plik, agenci bez zmian; Postgres domyślnie od etapu 2; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów. Z długiego artykułu `Search` zwraca trafioną część i część 1 (wstęp, np. „Użyte w ustawie określenia oznaczają:”). Za długie zapytanie dzieli na kawałki, szuka dla każdego i łączy wyniki według najlepszego dopasowania.
    - **Etap 2, agenci dostają znalezione przepisy:** zapytanie dla każdego agenta, poprawki promptów (`TODO(RAG, ADR-0012)`, dopiski części, nieaktualny tekst), sprawdzanie powołań w kodzie.
    - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja.
 
@@ -27,7 +27,7 @@ Kroki:
    Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
    Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
    Mistral pominięty: darmowy tryb nie obejmuje API.
-3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
+3. **ADR-0012** (zaakceptowany 2026-12-21): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
 4. **Schemat bazy** (zrobiony, `db/schema.sql`): tabela `przepisy` z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu) i nazwą modelu; tabela `embeddingi` z policzonymi wektorami według skrótu tekstu.
 5. **Ładowanie bazy** (zrobione): `dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj` liczy brakujące wektory w Ollamie, zapisuje je po każdej paczce (przerwane ładowanie wznawia się) i podmienia tabelę `przepisy` w jednej transakcji. Połączenie (`ConnectionStrings:Knowledge`) i adres Ollamy (`Embeddings:OllamaUrl`) w user-secrets wspólnych z `LegAid.Api`. Sprawdzenie: `python tools/embedding-test/test_postgres.py`.
 Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
@@ -35,6 +35,11 @@ Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł p
 6. Dalej sekcje 3–5 niżej: `Search` w API, zapytania agentów, sprawdzanie powołań, ewaluacja i porównanie z wynikiem bazowym.
 
 Później, gdy RAG działa na co dzień: **automatyczne monitorowanie zmian w prawie**, działające samo, bez ręcznego uruchamiania. Zadanie według harmonogramu (np. codziennie; cron na serwerze z bazą albo GitHub Actions) w trybie „tylko sprawdź” pyta API Sejmu o nowelizacje i nowe teksty jednolite aktów z `acts.json` i zgłasza je (zgłoszenie na GitHubie albo mail); w wersji pełnej przebudowuje bazę i otwiera PR z diffem przepisów.
+
+Do rozważenia po ewaluacji (etap 3):
+- jeśli trafiona część długiego artykułu z częścią 1 nie wystarcza, narzędzie budujące bazę może powtarzać wstęp artykułu na początku każdej części; wtedy każda część jest zrozumiała sama i ma lepszy wektor (wymaga przebudowy bazy i przeliczenia wektorów, `BAZA-BRAKI.md`),
+- jeśli długie paragrafy umów gubią przepisy, dzielić na kawałki także zapytania krótsze niż limit (np. po ustępach); zestaw `retrieval-cases.json` ma tylko krótkie pytania (do 184 znaków), więc warto dopisać dłuższe fragmenty umów,
+- limit łącznej długości przepisów w kontekście (np. `Knowledge:MaxChars` = 60 tys. znaków): po przekroczeniu najpierw odpadają dołożone części 1, potem wyniki najniżej w rankingu; rdzeń i powołane zostają. Typowo przepisy zajmują 5–8 tys. tokenów, skrajnie ok. 60 tys. (15 trafionych części z różnych długich artykułów, każda z częścią 1), więc to tylko zabezpieczenie. Przed etapem 2 sprawdzić okno kontekstu gpt-6-luna.
 
 PR #4 (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń, skille) jest scalony; zmiany z kroków 1–3 pójdą kolejnym PR-em.
 
