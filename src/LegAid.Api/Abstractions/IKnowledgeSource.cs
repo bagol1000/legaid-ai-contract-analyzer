@@ -18,4 +18,8 @@ public interface IKnowledgeSource
 
     // Przepisy pasujące do pytania albo zapisu umowy, najlepsze najpierw, najwyżej topK różnych etykiet.
     Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default);
+
+    // Wiele zapytań naraz (np. wszystkie paragrafy umowy): wektory liczone wspólnie, wynik w kolejności zapytań.
+    Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default);
 }

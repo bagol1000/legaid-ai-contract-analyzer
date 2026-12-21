@@ -21,4 +21,10 @@ public sealed class KnowledgeOptions
 
     // Najwięcej przepisów powołanych wprost w jednym zapytaniu, gdyby paragraf wymieniał ich kilkanaście.
     public int MaxCitations { get; set; } = 10;
+
+    // Czat: najwięcej przepisów powołanych przez model we wcześniejszych odpowiedziach, dokładanych po etykiecie.
+    public int MaxRemembered { get; set; } = 10;
+
+    // Czat: ile przepisów dokłada wyszukiwanie po poprzednim pytaniu (dopytania typu „a co z § 7?”).
+    public int PreviousQueryTopK { get; set; } = 5;
 }

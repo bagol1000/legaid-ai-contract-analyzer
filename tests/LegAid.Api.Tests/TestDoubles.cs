@@ -67,6 +67,10 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
 
     public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
         Task.FromResult(GetAll());
+
+    public Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>([.. queries.Select(_ => GetAll())]);
 }
 
 // Stała chwila, żeby testy nie zależały od dnia uruchomienia.

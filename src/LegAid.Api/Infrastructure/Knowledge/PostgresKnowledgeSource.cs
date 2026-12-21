@@ -33,6 +33,10 @@ public sealed class PostgresKnowledgeSource(
     // więc bierzemy z zapasem i dopiero z nich wybieramy topK różnych etykiet (jak tools/embedding-test/test_postgres.py).
     private const int Candidates = 100;
 
+    // Paczka tekstów w jednym żądaniu do Ollamy: ok. 5 tys. tokenów, ok. 20 s na GTX 1060, poniżej limitu czasu żądania.
+    private const int BatchChars = 16_000;
+    private const int BatchItems = 16;
+
     public static NpgsqlDataSource CreateDataSource(string connectionString)
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString);
@@ -58,42 +62,75 @@ public sealed class PostgresKnowledgeSource(
         return [.. (await ReadRowsAsync(command, cancellationToken)).Select(r => r.Fragment)];
     }
 
-    public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
+        (await SearchManyAsync([new SearchQuery(query, topK)], cancellationToken))[0];
+
+    public async Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(query))
-            return [];
-
-        var chunks = QueryChunks.Split(query, maxQueryChars);
-        if (chunks.Count > MaxChunks)
+        // Kawałki wszystkich zapytań z numerem zapytania; puste zapytanie (np. sam odstęp) nie ma kawałków.
+        List<(int Query, string Text)> chunks = [];
+        for (var q = 0; q < queries.Count; q++)
         {
-            logger.LogWarning("Zapytanie ma {Length} znaków; szukam tylko w pierwszych {Chars}", query.Length, MaxChunks * maxQueryChars);
-            chunks = [.. chunks.Take(MaxChunks)];
+            if (string.IsNullOrWhiteSpace(queries[q].Text))
+                continue;
+
+            var parts = QueryChunks.Split(queries[q].Text, maxQueryChars);
+            if (parts.Count > MaxChunks)
+            {
+                logger.LogWarning("Zapytanie ma {Length} znaków; szukam tylko w pierwszych {Chars}", queries[q].Text.Length, MaxChunks * maxQueryChars);
+                parts = [.. parts.Take(MaxChunks)];
+            }
+
+            chunks.AddRange(parts.Select(part => (q, part)));
         }
 
-        // Instrukcja przed pytaniem jak przy pomiarze modelu (QWEN_QUERY_PREFIX w test_embeddings.py), bez spacji po „Query:”.
-        var prefix = $"Instruct: {options.Value.QueryInstruction}\nQuery:";
-        var vectors = await embeddings.GenerateAsync(chunks.Select(c => prefix + c), cancellationToken: cancellationToken);
-
-        List<SearchHit> hits = [];
-        foreach (var vector in vectors)
+        var hits = queries.Select(_ => new List<SearchHit>()).ToList();
+        if (chunks.Count > 0)
         {
-            await using var nearest = db.CreateCommand(
-                "SELECT nr, label, embedding <=> $1 AS distance FROM przepisy ORDER BY distance LIMIT $2");
-            nearest.Parameters.Add(new NpgsqlParameter { Value = new HalfVector(Array.ConvertAll(vector.Vector.ToArray(), v => (Half)v)) });
-            nearest.Parameters.Add(new NpgsqlParameter { Value = Candidates });
-            await using var reader = await nearest.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                hits.Add(new SearchHit(reader.GetInt32(0), reader.GetString(1), reader.GetDouble(2)));
+            // Instrukcja przed pytaniem jak przy pomiarze modelu (QWEN_QUERY_PREFIX w test_embeddings.py), bez spacji po „Query:”.
+            var prefix = $"Instruct: {options.Value.QueryInstruction}\nQuery:";
+            var texts = chunks.Select(c => prefix + c.Text).ToList();
+            foreach (var (start, count) in QueryChunks.Batches(texts, BatchChars, BatchItems))
+            {
+                var vectors = await embeddings.GenerateAsync(texts.GetRange(start, count), cancellationToken: cancellationToken);
+                for (var i = 0; i < count; i++)
+                    hits[chunks[start + i].Query].AddRange(await NearestAsync(vectors[i], cancellationToken));
+            }
         }
 
-        var best = SearchRanking.BestLabels(hits, topK);
+        var best = hits.Select((h, q) => SearchRanking.BestLabels(h, queries[q].TopK)).ToList();
+        if (best.All(b => b.Count == 0))
+            return [.. queries.Select(_ => (IReadOnlyList<KnowledgeFragment>)[])];
 
-        // Krótki artykuł w całości (parts = 1, także drugie brzmienie), z długiego część 1 i trafiona część.
+        // Jedno zapytanie po rekordy dla wszystkich zapytań: krótki artykuł w całości (parts = 1, także drugie brzmienie),
+        // z długiego część 1 i trafiona część.
         await using var command = db.CreateCommand(
             "SELECT nr, label, text, part, parts, changes_not_in_text FROM przepisy WHERE label = ANY($1) AND (parts = 1 OR part = 1 OR nr = ANY($2))");
-        command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Label).ToArray() });
-        command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Nr).ToArray() });
-        return SearchRanking.InRankOrder(await ReadRowsAsync(command, cancellationToken), best);
+        command.Parameters.Add(new NpgsqlParameter { Value = best.SelectMany(b => b).Select(h => h.Label).Distinct().ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { Value = best.SelectMany(b => b).Select(h => h.Nr).Distinct().ToArray() });
+        var rows = await ReadRowsAsync(command, cancellationToken);
+
+        // Rekord trafiony w jednym zapytaniu nie należy do innego, w którym ta sama etykieta trafiła inną częścią.
+        return [.. best.Select(b =>
+        {
+            var hitNrs = b.Select(h => h.Nr).ToHashSet();
+            var labels = b.Select(h => h.Label).ToHashSet();
+            return SearchRanking.InRankOrder(
+                rows.Where(r => labels.Contains(r.Fragment.Source) && (r.Fragment.Parts == 1 || r.Fragment.Part == 1 || hitNrs.Contains(r.Nr))), b);
+        })];
+    }
+
+    private async Task<List<SearchHit>> NearestAsync(Embedding<float> vector, CancellationToken cancellationToken)
+    {
+        await using var nearest = db.CreateCommand("SELECT nr, label, embedding <=> $1 AS distance FROM przepisy ORDER BY distance LIMIT $2");
+        nearest.Parameters.Add(new NpgsqlParameter { Value = new HalfVector(Array.ConvertAll(vector.Vector.ToArray(), v => (Half)v)) });
+        nearest.Parameters.Add(new NpgsqlParameter { Value = Candidates });
+        List<SearchHit> hits = [];
+        await using var reader = await nearest.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            hits.Add(new SearchHit(reader.GetInt32(0), reader.GetString(1), reader.GetDouble(2)));
+        return hits;
     }
 
     public async Task<KnowledgeBaseInfo> DescribeAsync(CancellationToken cancellationToken = default)

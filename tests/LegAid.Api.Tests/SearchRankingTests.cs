@@ -40,6 +40,17 @@ public class SearchRankingTests
         Assert.Equal([50, 50, 20], chunks.Select(c => c.Length));
     }
 
+    // Wektory wielu zapytań w kilku żądaniach do Ollamy, żeby jedno nie przekroczyło limitu czasu.
+    [Fact]
+    public void BatchesRespectCharsAndItems()
+    {
+        string[] texts = ["aaaa", "bbbb", "cc", "dddddddddd", "e", "f", "g"];
+
+        var batches = QueryChunks.Batches(texts, maxChars: 8, maxItems: 2);
+
+        Assert.Equal([(0, 2), (2, 1), (3, 1), (4, 2), (6, 1)], batches);
+    }
+
     // Części długiego artykułu i trafienia z kilku kawałków zapytania liczą się raz, według najlepszego dopasowania.
     [Fact]
     public void BestLabelsKeepsClosestHitPerLabel()

@@ -27,6 +27,29 @@ public static class QueryChunks
         return chunks;
     }
 
+    // Paczki kolejnych tekstów do jednego żądania (początek, liczba): najwyżej maxItems tekstów i maxChars znaków;
+    // tekst dłuższy niż limit idzie sam. Jedno żądanie z wieloma długimi tekstami przekroczyłoby limit czasu.
+    public static List<(int Start, int Count)> Batches(IReadOnlyList<string> texts, int maxChars, int maxItems)
+    {
+        List<(int Start, int Count)> batches = [];
+        var (start, count, size) = (0, 0, 0);
+        for (var i = 0; i < texts.Count; i++)
+        {
+            if (count > 0 && (size + texts[i].Length > maxChars || count >= maxItems))
+            {
+                batches.Add((start, count));
+                (start, count, size) = (i, 0, 0);
+            }
+
+            count++;
+            size += texts[i].Length;
+        }
+
+        if (count > 0)
+            batches.Add((start, count));
+        return batches;
+    }
+
     // Wiersz dłuższy niż limit dzielimy po spacjach, a słowo dłuższe niż limit tniemy.
     private static IEnumerable<string> Pieces(string line, int maxChars)
     {

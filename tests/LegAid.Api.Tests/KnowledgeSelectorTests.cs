@@ -90,17 +90,118 @@ public class KnowledgeSelectorTests
         Assert.Equal([("okres próbny", 7)], source.Searches);
     }
 
-    private static KnowledgeSelector Selector(IKnowledgeSource source, int topK = 15, int maxCitations = 10) =>
-        new(source, Options.Create(new KnowledgeOptions { TopK = topK, MaxCitations = maxCitations }));
-
-    // Find po etykiecie z listy; Search zwraca podane etykiety w podanej kolejności.
-    private sealed class StubKnowledgeSource(KnowledgeFragment[] fragments, string[] searchResult) : IKnowledgeSource
+    // Analityk: szuka po początku umowy, a powołania wykrywa w całej umowie.
+    [Fact]
+    public async Task CitationsComeFromCitationText()
     {
+        var source = new StubKnowledgeSource(Base, []);
+
+        var selection = await Selector(source).SelectAsync(
+            new KnowledgeRequest("UMOWA O PRACĘ") { CitationText = "UMOWA O PRACĘ … § 9. Okres wypowiedzenia zgodnie z art. 36 KP." });
+
+        Assert.Equal(["KP art. 36"], selection.Cited.Select(f => f.Source));
+        Assert.Equal([("UMOWA O PRACĘ", 15)], source.Searches);
+    }
+
+    // Czat: przepisy powołane we wcześniejszych odpowiedziach wracają po etykiecie, po powołaniach z pytania.
+    [Fact]
+    public async Task RememberedLabelsFollowCitations()
+    {
+        var selection = await Selector(new StubKnowledgeSource(Base, [])).SelectAsync(
+            new KnowledgeRequest("a co z art. 101¹ KP?") { Remembered = ["KP art. 25 § 1", "KP art. 18", "KP art. 36"] });
+
+        Assert.Equal(["KP art. 101¹", "KP art. 101¹", "KP art. 25", "KP art. 36"], selection.Cited.Select(f => f.Source));
+    }
+
+    [Fact]
+    public async Task RememberedLabelsAreLimited()
+    {
+        var selection = await Selector(new StubKnowledgeSource(Base, []), maxRemembered: 1).SelectAsync(
+            new KnowledgeRequest("pytanie") { Remembered = ["KP art. 25", "KP art. 36"] });
+
+        Assert.Equal(["KP art. 25"], selection.Cited.Select(f => f.Source));
+    }
+
+    // Czat: poprzednie pytanie dokłada kilka przepisów (dopytania typu „a co z § 7?”), w tym samym wywołaniu wyszukiwania.
+    [Fact]
+    public async Task PreviousQueryAddsFewFound()
+    {
+        var source = new StubKnowledgeSource(Base, query => query == "a co z wypowiedzeniem?" ? ["KP art. 25"] : ["KP art. 25", "KP art. 36"]);
+
+        var selection = await Selector(source, previousTopK: 3).SelectAsync(
+            new KnowledgeRequest("a co z wypowiedzeniem?") { PreviousQuery = "Mam okres próbny na pół roku." });
+
+        Assert.Equal(["KP art. 25", "KP art. 36"], selection.Found.Select(f => f.Source));
+        Assert.Equal([("a co z wypowiedzeniem?", 15), ("Mam okres próbny na pół roku.", 3)], source.Searches);
+        Assert.Equal(1, source.SearchCalls);
+    }
+
+    // Recenzenci: wiele paragrafów naraz, jedno wyszukiwanie i jedno pobranie po etykietach dla wszystkich.
+    [Fact]
+    public async Task SelectManyReturnsSelectionPerQuery()
+    {
+        var source = new StubKnowledgeSource(Base, query => query.Contains("próbny") ? ["KP art. 25"] : ["KP art. 36", "KP art. 25"]);
+
+        var selections = await Selector(source).SelectManyAsync(["§ 1. Okres próbny trwa 6 miesięcy.", "§ 2. Wypowiedzenie według art. 36 KP."]);
+
+        Assert.Equal(2, selections.Count);
+        Assert.Empty(selections[0].Cited);
+        Assert.Equal(["KP art. 25"], selections[0].Found.Select(f => f.Source));
+        Assert.Equal(["KP art. 36"], selections[1].Cited.Select(f => f.Source));
+        Assert.Equal(["KP art. 25"], selections[1].Found.Select(f => f.Source));
+        Assert.All(selections, s => Assert.Equal(4, s.Core.Count));
+        Assert.Equal((1, 1), (source.SearchCalls, source.FindCalls));
+    }
+
+    // Weryfikator: bez wyszukiwania, rdzeń i przepisy powołane w zgłoszonych problemach.
+    [Fact]
+    public async Task SelectByLabelsSkipsSearch()
+    {
+        var source = new StubKnowledgeSource(Base, ["KP art. 25"]);
+
+        var selection = await Selector(source).SelectByLabelsAsync(["KP art. 36 § 1", "KP art. 9999", "KC art. 385¹"]);
+
+        Assert.Equal(4, selection.Core.Count);
+        Assert.Equal(["KP art. 36"], selection.Cited.Select(f => f.Source));
+        Assert.Empty(selection.Found);
+        Assert.Equal(0, source.SearchCalls);
+    }
+
+    [Fact]
+    public async Task DisabledKnowledgeSelectsNothing()
+    {
+        var source = new StubKnowledgeSource(Base, ["KP art. 25"]);
+        var selector = new KnowledgeSelector(source, Options.Create(new KnowledgeOptions { Enabled = false }));
+
+        var selection = await selector.SelectAsync("art. 36 KP");
+        var many = await selector.SelectManyAsync(["art. 36 KP"]);
+        var byLabels = await selector.SelectByLabelsAsync(["KP art. 36"]);
+
+        Assert.Empty(selection.All);
+        Assert.Empty(Assert.Single(many).All);
+        Assert.Empty(byLabels.All);
+        Assert.Equal((0, 0), (source.SearchCalls, source.FindCalls));
+    }
+
+    private static KnowledgeSelector Selector(
+        IKnowledgeSource source, int topK = 15, int maxCitations = 10, int maxRemembered = 10, int previousTopK = 5) =>
+        new(source, Options.Create(new KnowledgeOptions
+        {
+            TopK = topK, MaxCitations = maxCitations, MaxRemembered = maxRemembered, PreviousQueryTopK = previousTopK,
+        }));
+
+    // Find po etykiecie z listy; Search zwraca etykiety wybrane funkcją dla zapytania, w podanej kolejności.
+    private sealed class StubKnowledgeSource(KnowledgeFragment[] fragments, Func<string, string[]> search) : IKnowledgeSource
+    {
+        public StubKnowledgeSource(KnowledgeFragment[] fragments, string[] searchResult) : this(fragments, _ => searchResult) { }
+
         public List<(string Query, int TopK)> Searches { get; } = [];
 
-        public IReadOnlyList<KnowledgeFragment> GetAll() => fragments;
+        public int SearchCalls { get; private set; }
 
         public int FindCalls { get; private set; }
+
+        public IReadOnlyList<KnowledgeFragment> GetAll() => fragments;
 
         public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
             FindManyAsync([label], cancellationToken);
@@ -108,14 +209,22 @@ public class KnowledgeSelectorTests
         public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default)
         {
             FindCalls++;
-            return Task.FromResult<IReadOnlyList<KnowledgeFragment>>([.. labels.SelectMany(label => fragments.Where(f => f.Source == label))]);
+            return Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
+                [.. labels.Select(KnowledgeLabel.Normalize).Distinct().SelectMany(label => fragments.Where(f => f.Source == label))]);
         }
 
-        public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
+            (await SearchManyAsync([new SearchQuery(query, topK)], cancellationToken))[0];
+
+        public Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+            IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default)
         {
-            Searches.Add((query, topK));
-            return Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
-                [.. searchResult.SelectMany(label => fragments.Where(f => f.Source == label))]);
+            SearchCalls++;
+            Searches.AddRange(queries.Select(q => (q.Text, q.TopK)));
+            return Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>(
+            [
+                .. queries.Select(q => (IReadOnlyList<KnowledgeFragment>)[.. search(q.Text).SelectMany(label => fragments.Where(f => f.Source == label))]),
+            ]);
         }
     }
 }

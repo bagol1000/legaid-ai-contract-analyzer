@@ -24,4 +24,8 @@ public sealed class FileKnowledgeSource(string path) : IKnowledgeSource
 
     public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
         Task.FromResult(_fragments);
+
+    public Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
+        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>([.. queries.Select(_ => _fragments)]);
 }

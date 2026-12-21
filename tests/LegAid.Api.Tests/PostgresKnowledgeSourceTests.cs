@@ -31,6 +31,24 @@ public sealed class PostgresKnowledgeSourceTests(PostgresFixture fixture) : ICla
         Assert.True(found.Select(f => f.Source).Distinct().Count() <= 15);
     }
 
+    // Paragrafy umowy naraz: wynik dla każdego zapytania osobno, w kolejności zapytań; puste zapytanie nic nie daje.
+    [SkippableFact]
+    public async Task SearchManyReturnsResultPerQuery()
+    {
+        var results = await Source().SearchManyAsync(
+        [
+            new("§ 11. Za każde spóźnienie do pracy Pracodawca potrąci Pracownikowi z wynagrodzenia karę w wysokości 100 zł.", 15),
+            new("   ", 15),
+            new("§ 6. Pracownik rezygnuje z prawa do urlopu wypoczynkowego w zamian za podwyższone wynagrodzenie zasadnicze.", 5),
+        ]);
+
+        Assert.Equal(3, results.Count);
+        Assert.Contains("KP art. 108", results[0].Select(f => f.Source));
+        Assert.Empty(results[1]);
+        Assert.Contains("KP art. 152", results[2].Select(f => f.Source));
+        Assert.True(results[2].Select(f => f.Source).Distinct().Count() <= 5);
+    }
+
     // Z długiego artykułu: trafiona część i część 1 ze wstępem („Użyte w ustawie określenia oznaczają:”).
     [SkippableFact]
     public async Task SearchAddsFirstPartOfLongArticle()
