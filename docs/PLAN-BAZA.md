@@ -2,7 +2,7 @@
 
 Cel: analizator głównie umów o pracę, docelowo dowolnych umów, więc duża baza zamiast 20 artykułów. RAG zastąpi ADR-0003 (nowy ADR-0012). Źródło bazy opisuje ADR-0010, wybór brzmienia ADR-0009. Co już zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
 
-## Następne kroki (stan na 2026-12-20)
+## Następne kroki (stan na 2026-12-21)
 
 Ustalone:
 - Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Debian, GTX 1060 6 GB), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo. Instalacja: `SERWER.md`.
@@ -14,7 +14,10 @@ Do zrobienia teraz, po kolei:
 1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Ollama z modelem na serwerze też działa (GPU, ok. 230 ms na pytanie przez Tailscale).
 2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
 3. Wektory z serwera zgadzają się z zapisanymi w bazie (podobieństwo 0,9998, ten sam plik modelu); test z pytaniami liczonymi na serwerze: recall@15 0,994.
-4. `Search` w API z wykrywaniem powołań (sekcja 3). Wykrywanie powołań jeszcze nie istnieje (skrypt testowy mierzy same wektory); do napisania w .NET z testami jednostkowymi, na bazie `KnowledgeLabel` i `IKnowledgeSource.Find`.
+4. RAG w API (sekcja 3), w trzech etapach, każdy osobnym PR-em:
+   - **Etap 1, aplikacja widzi bazę:** `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (domyślnie Postgres; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów.
+   - **Etap 2, agenci dostają znalezione przepisy:** zapytanie dla każdego agenta, poprawki promptów (`TODO(RAG, ADR-0012)`, dopiski części, nieaktualny tekst), sprawdzanie powołań w kodzie.
+   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja.
 
 Kroki:
 1. **Zestaw testowy wyszukiwania** (zrobiony, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
