@@ -13,8 +13,14 @@ public sealed class FileKnowledgeSource(string path) : IKnowledgeSource
     public IReadOnlyList<KnowledgeFragment> GetAll() => _fragments;
 
     public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
+        FindManyAsync([label], cancellationToken);
+
+    public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
-            KnowledgeLabel.Normalize(label) is { } normalized ? [.. _fragments.Where(f => f.Source == normalized)] : []);
+        [
+            .. labels.Select(KnowledgeLabel.Normalize).OfType<string>().Distinct()
+                .SelectMany(label => _fragments.Where(f => f.Source == label)),
+        ]);
 
     public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
         Task.FromResult(_fragments);

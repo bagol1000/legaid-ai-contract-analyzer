@@ -16,7 +16,7 @@ src/LegAid.Api/
 ├── Abstractions/          czego logika potrzebuje, bez „jak”
 │   ├── IAnonymizer.cs         usuwanie danych osobowych
 │   ├── IDocumentTextExtractor.cs  tekst z PDF i DOCX
-│   ├── IKnowledgeSource.cs    źródło przepisów: GetAll (tylko plik), FindAsync, SearchAsync
+│   ├── IKnowledgeSource.cs    źródło przepisów: GetAll (tylko plik), FindAsync, FindManyAsync, SearchAsync
 │   └── ILegalAgent.cs
 ├── Logic/                 co system robi
 │   ├── AgentMessages.cs       wspólny początek rozmowy agentów: instrukcje + przepisy + dzisiejsza data

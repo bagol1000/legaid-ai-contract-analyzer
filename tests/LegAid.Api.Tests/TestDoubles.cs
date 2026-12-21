@@ -59,7 +59,11 @@ internal sealed class FakeKnowledgeSource : IKnowledgeSource
         [new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej.")];
 
     public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<KnowledgeFragment>>([.. GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label))]);
+        FindManyAsync([label], cancellationToken);
+
+    public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
+            [.. labels.SelectMany(label => GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label)))]);
 
     public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
         Task.FromResult(GetAll());

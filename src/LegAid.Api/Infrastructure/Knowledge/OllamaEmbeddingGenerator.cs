@@ -40,9 +40,9 @@ public sealed class OllamaEmbeddingGenerator(HttpClient http, IOptions<Embedding
 
                 return [.. embeddings.Select(e => new Embedding<float>(e) { ModelId = settings.Model })];
             }
-            // Chwilowa przerwa w VPN albo przekroczony czas; anulowania przez wywołującego nie ponawiamy.
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException
-                && !cancellationToken.IsCancellationRequested && attempt < MaxAttempts)
+            // Chwilowa przerwa w VPN. Przekroczonego czasu nie ponawiamy: karta jest zajęta, a ponowienie wysłałoby tę samą pracę
+            // jeszcze raz i kazało czekać kilka razy dłużej. Anulowania przez wywołującego też nie.
+            catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested && attempt < MaxAttempts)
             {
                 await Task.Delay(_retryDelay * attempt, cancellationToken);
             }
@@ -52,7 +52,7 @@ public sealed class OllamaEmbeddingGenerator(HttpClient http, IOptions<Embedding
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
 
-    public void Dispose() { }
+    public void Dispose() => http.Dispose();
 
     private sealed record EmbedResponse(float[][] Embeddings);
 }

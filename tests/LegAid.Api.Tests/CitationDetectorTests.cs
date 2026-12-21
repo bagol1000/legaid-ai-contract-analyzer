@@ -45,6 +45,15 @@ public class CitationDetectorTests
     // Kilka aktów w jednym tekście, powtórzenia raz, w kolejności wystąpienia.
     [InlineData("art. 101¹ KP oraz art. 484 KC, a także ponownie art. 101¹ KP", "KP art. 101¹; KC art. 484")]
     [InlineData("KC art. 484 i art. 30 KP", "KC art. 484; KP art. 30")]
+    // Nazwa aktu zamykająca poprzednie powołanie nie należy do następnego.
+    [InlineData("art. 22 KP, art. 8 ustawy o minimalnym wynagrodzeniu za pracę", "KP art. 22; Ustawa o minimalnym wynagrodzeniu za pracę art. 8")]
+    [InlineData("art. 6 KC, art. 27 ustawy o prawach konsumenta", "KC art. 6; Ustawa o prawach konsumenta art. 27")]
+    [InlineData("art. 5 u.s.u.s. art. 6 KP", "Ustawa o systemie ubezpieczeń społecznych art. 5; KP art. 6")]
+    [InlineData("art. 36 KP, § 3 rozporządzenia w sprawie świadectwa pracy", "KP art. 36; Rozporządzenie o świadectwie pracy § 3")]
+    // Litera po indeksie górnym i indeks zgubiony przy kopiowaniu przed paragrafem albo spójnikiem.
+    [InlineData("art. 18³a KP", "KP art. 18³ᵃ")]
+    [InlineData("art. 22 1 § 1 pkt 3 KP", "KP art. 22¹")]
+    [InlineData("art. 101 1 i 101 2 KP", "KP art. 101¹; KP art. 101²")]
     public void FindsCitedLabels(string text, string expected)
     {
         Assert.Equal(expected, string.Join("; ", CitationDetector.Find(text)));
@@ -59,6 +68,16 @@ public class CitationDetectorTests
     [InlineData("Wynagrodzenie wynosi 4806 zł.")]
     // Paragraf w artykule kodeksu nie jest powołaniem rozporządzenia ani osobnym przepisem.
     [InlineData("§ 1 i 2 umowy")]
+    // Inne kodeksy niż KP i KC: „k.p.c.” to nie „k.p.”.
+    [InlineData("art. 187 k.p.c.")]
+    [InlineData("art. 128 k.p.k.")]
+    [InlineData("tytuł egzekucyjny z art. 777 § 1 pkt 4 k.p.c.")]
+    // „art. 3 umowy” to artykuł umowy, nawet gdy wcześniej pada nazwa kodeksu.
+    [InlineData("Pracownik, zgodnie z kodeksem pracy, art. 3 umowy")]
+    // Nazwa rozporządzenia nie ciągnie się przez koniec zdania.
+    [InlineData("§ 3 rozporządzenia w sprawie BHP. Spory w sprawie świadectwa pracy rozstrzyga sąd.")]
+    // Zgubiony indeks, którego nie da się odczytać: lepiej nic niż inny, istniejący artykuł.
+    [InlineData("art. 8 1 ustawy o prawach konsumenta")]
     public void IgnoresTextWithoutCitation(string text)
     {
         Assert.Empty(CitationDetector.Find(text));

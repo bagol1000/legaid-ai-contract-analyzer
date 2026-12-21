@@ -35,6 +35,14 @@ public sealed class FileKnowledgeSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task FindManyReturnsArticlesInOrderOfLabels()
+    {
+        var found = await new FileKnowledgeSource(_path).FindManyAsync(["KC art. 484", "KP art. 36", "KC art. 483 § 1"]);
+
+        Assert.Equal(["KC art. 484", "KC art. 483"], found.Select(f => f.Source));
+    }
+
+    [Fact]
     public async Task FindReturnsEmptyForUnknownLabel()
     {
         Assert.Empty(await new FileKnowledgeSource(_path).FindAsync("KP art. 36"));

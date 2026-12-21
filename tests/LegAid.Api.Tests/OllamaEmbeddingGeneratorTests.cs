@@ -54,6 +54,16 @@ public class OllamaEmbeddingGeneratorTests
         Assert.Equal(3, handler.Requests.Count);
     }
 
+    // Przekroczony czas to zwykle zajęta karta; ponowienie wysłałoby tę samą pracę jeszcze raz i kazało czekać kilka razy dłużej.
+    [Fact]
+    public async Task DoesNotRetryAfterTimeout()
+    {
+        var handler = new FakeOllama(_ => throw new TaskCanceledException("timeout", new TimeoutException()));
+
+        await Assert.ThrowsAsync<TaskCanceledException>(() => Generator(handler).GenerateAsync(["tekst"]));
+        Assert.Single(handler.Requests);
+    }
+
     // Błąd Ollamy (np. za długi tekst) nie minie po ponowieniu, więc od razu zgłaszamy go z treścią odpowiedzi.
     [Fact]
     public async Task ReportsOllamaErrorWithoutRetrying()

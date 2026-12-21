@@ -69,6 +69,17 @@ public class KnowledgeSelectorTests
         Assert.Equal(["KP art. 25", "KP art. 36"], selection.Cited.Select(f => f.Source).Distinct());
     }
 
+    // Rdzeń i powołane jednym zapytaniem do źródła, a nie po jednym na etykietę (pula połączeń z bazą).
+    [Fact]
+    public async Task FindsCoreAndCitedInOneCall()
+    {
+        var source = new StubKnowledgeSource(Base, []);
+
+        await Selector(source).SelectAsync("art. 25 i art. 36 KP");
+
+        Assert.Equal(1, source.FindCalls);
+    }
+
     [Fact]
     public async Task SearchGetsQueryAndTopK()
     {
@@ -89,8 +100,16 @@ public class KnowledgeSelectorTests
 
         public IReadOnlyList<KnowledgeFragment> GetAll() => fragments;
 
+        public int FindCalls { get; private set; }
+
         public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<KnowledgeFragment>>([.. fragments.Where(f => f.Source == label)]);
+            FindManyAsync([label], cancellationToken);
+
+        public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default)
+        {
+            FindCalls++;
+            return Task.FromResult<IReadOnlyList<KnowledgeFragment>>([.. labels.SelectMany(label => fragments.Where(f => f.Source == label))]);
+        }
 
         public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
         {

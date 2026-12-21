@@ -80,6 +80,17 @@ public sealed class PostgresKnowledgeSourceTests(PostgresFixture fixture) : ICla
         Assert.Equal([1, 2, 3, 4], found.Select(f => f.Part));
     }
 
+    // Rdzeń i powołane jednym zapytaniem, w kolejności etykiet, części w kolejności z aktu.
+    [SkippableFact]
+    public async Task FindManyReturnsArticlesInOrderOfLabels()
+    {
+        var found = await Source().FindManyAsync(
+            ["KP art. 18", "KP art. 9999", "Ustawa o pracowniczych planach kapitałowych art. 2", "KC art. 385¹ § 1"]);
+
+        Assert.Equal(["KP art. 18", "Ustawa o pracowniczych planach kapitałowych art. 2", "KC art. 385¹"], found.Select(f => f.Source).Distinct());
+        Assert.Equal([1, 2, 3, 4], found.Where(f => f.Parts == 4).Select(f => f.Part));
+    }
+
     [SkippableFact]
     public async Task FindReturnsEmptyForUnknownLabel()
     {
@@ -90,11 +101,26 @@ public sealed class PostgresKnowledgeSourceTests(PostgresFixture fixture) : ICla
     [Fact]
     public void GetAllIsNotSupported()
     {
-        var source = new PostgresKnowledgeSource(PostgresKnowledgeSource.CreateDataSource("Host=nieistniejacy"),
-            new OllamaEmbeddingGenerator(new HttpClient(), Options.Create(new EmbeddingOptions())),
+        Assert.Throws<NotSupportedException>(() => Offline().GetAll());
+    }
+
+    // Puste zapytanie (np. sam odstęp w paragrafie) niczego nie szuka i nie woła Ollamy ani bazy.
+    [Fact]
+    public async Task BlankQueryFindsNothing()
+    {
+        Assert.Empty(await Offline().SearchAsync(new string(' ', 9000) + "\n\n", topK: 15));
+    }
+
+    // Źródło bez serwera: nieistniejący host bazy i Ollama, która oblewa test przy każdym wywołaniu.
+    private static PostgresKnowledgeSource Offline() =>
+        new(PostgresKnowledgeSource.CreateDataSource("Host=nieistniejacy"),
+            new OllamaEmbeddingGenerator(new HttpClient(new FailingHandler()), Options.Create(new EmbeddingOptions())),
             Options.Create(new EmbeddingOptions()), NullLogger<PostgresKnowledgeSource>.Instance);
 
-        Assert.Throws<NotSupportedException>(() => source.GetAll());
+    private sealed class FailingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new Xunit.Sdk.XunitException("Nie powinno wołać Ollamy.");
     }
 
     private PostgresKnowledgeSource Source()
@@ -126,16 +152,20 @@ public sealed class PostgresFixture : IAsyncLifetime
         if (string.IsNullOrWhiteSpace(connectionString))
             return;
 
-        Db = PostgresKnowledgeSource.CreateDataSource(new NpgsqlConnectionStringBuilder(connectionString) { Timeout = 5 }.ConnectionString);
-        var source = new PostgresKnowledgeSource(Db, Embeddings(), Options.Create(Settings()), NullLogger<PostgresKnowledgeSource>.Instance);
         try
         {
+            Db = PostgresKnowledgeSource.CreateDataSource(new NpgsqlConnectionStringBuilder(connectionString) { Timeout = 5 }.ConnectionString);
+            var source = new PostgresKnowledgeSource(Db, Embeddings(), Options.Create(Settings()), NullLogger<PostgresKnowledgeSource>.Instance);
             await source.DescribeAsync();
-            Source = source;
+            // Ollama też musi odpowiadać, inaczej testy wyszukiwania oblałyby się po kilku ponowieniach zamiast zostać pominięte.
+            using var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            using var tags = await probe.GetAsync($"{Settings().OllamaUrl.TrimEnd('/')}/api/tags");
+            if (tags.IsSuccessStatusCode)
+                Source = source;
         }
-        catch (Exception e) when (e is NpgsqlException or TimeoutException)
+        catch (Exception e) when (e is NpgsqlException or TimeoutException or HttpRequestException or TaskCanceledException or ArgumentException)
         {
-            // serwer niedostępny (np. bez VPN): testy zostaną pominięte
+            // serwer niedostępny (np. bez VPN) albo zły format danych połączenia: testy zostaną pominięte
         }
     }
 

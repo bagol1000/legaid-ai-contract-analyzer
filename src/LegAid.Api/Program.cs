@@ -71,7 +71,8 @@ if (knowledgeSource == KnowledgeSourceKind.Postgres)
             "\"Host=...;Database=...;Username=...;Password=...\" --project src/LegAid.Api albo zmień Knowledge:Source na File.");
     }
 
-    builder.Services.AddSingleton(PostgresKnowledgeSource.CreateDataSource(connectionString));
+    // Przez fabrykę, żeby kontener zamknął pulę połączeń przy wyłączaniu aplikacji.
+    builder.Services.AddSingleton(_ => PostgresKnowledgeSource.CreateDataSource(connectionString));
     // Jeden HttpClient na całą aplikację; PooledConnectionLifetime odświeża połączenia (np. po zmianie trasy w Tailscale).
     // Limit czasu z zapasem na długie zapytanie: serwer liczy ok. 285 tokenów na sekundę.
     builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp => new OllamaEmbeddingGenerator(
@@ -146,7 +147,9 @@ static async Task LogKnowledgeBaseAsync(WebApplication app)
     {
         info = await postgres.DescribeAsync();
     }
-    catch (Exception e) when (e is NpgsqlException or TimeoutException)
+    // Tylko brak połączenia (serwer wyłączony, brak VPN). Błąd zwrócony przez Postgresa (złe hasło, brak tabeli przepisy)
+    // to zła konfiguracja, więc aplikacja nie startuje.
+    catch (Exception e) when (e is NpgsqlException and not PostgresException or TimeoutException)
     {
         app.Logger.LogWarning("Baza wiedzy: Postgres niedostępny ({Message}); wyszukiwanie nie zadziała, dopóki serwer nie wróci", e.Message);
         return;

@@ -13,6 +13,9 @@ public interface IKnowledgeSource
     // paragraf i punkt w etykiecie są pomijane. Pusta lista, gdy przepisu nie ma.
     Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default);
 
+    // Kilka przepisów naraz (stały rdzeń i powołane), w kolejności etykiet; jedno zapytanie zamiast kilkunastu.
+    Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default);
+
     // Przepisy pasujące do pytania albo zapisu umowy, najlepsze najpierw, najwyżej topK różnych etykiet.
     Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default);
 }

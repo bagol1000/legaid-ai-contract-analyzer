@@ -43,18 +43,26 @@ public sealed class PostgresKnowledgeSource(
     public IReadOnlyList<KnowledgeFragment> GetAll() =>
         throw new NotSupportedException("Duża baza przepisów nie mieści się w kontekście modelu; użyj SearchAsync albo FindAsync.");
 
-    public async Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
+        FindManyAsync([label], cancellationToken);
+
+    public async Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default)
     {
-        if (KnowledgeLabel.Normalize(label) is not { } normalized)
+        var normalized = labels.Select(KnowledgeLabel.Normalize).OfType<string>().Distinct().ToArray();
+        if (normalized.Length == 0)
             return [];
 
-        await using var command = db.CreateCommand("SELECT nr, label, text, part, parts FROM przepisy WHERE label = $1 ORDER BY nr");
+        await using var command = db.CreateCommand(
+            "SELECT nr, label, text, part, parts FROM przepisy WHERE label = ANY($1) ORDER BY array_position($1, label), nr");
         command.Parameters.Add(new NpgsqlParameter { Value = normalized });
         return [.. (await ReadRowsAsync(command, cancellationToken)).Select(r => r.Fragment)];
     }
 
     public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(query))
+            return [];
+
         var chunks = QueryChunks.Split(query, maxQueryChars);
         if (chunks.Count > MaxChunks)
         {

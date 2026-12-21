@@ -20,13 +20,16 @@ public static class ActNames
     // „ustawy”, „ustawą”, „ustawie”, także z datą uchwalenia: „ustawy z dnia 30 maja 2014 r. o prawach konsumenta”.
     private const string Statute = @"ustaw\p{L}*\s+(?:z\s+dnia\s+\d{1,2}\s+\p{L}+\s+\d{4}\s*r\.\s*)?";
 
-    // „rozporządzenia”, dalej organ i data, np. „rozporządzenia Ministra … z dnia 10 grudnia 2018 r. w sprawie …”.
-    private const string Regulation = @"rozporządze\p{L}*\s+(?:[^;]{0,200}?\s)?";
+    // „rozporządzenia”, dalej organ i data, np. „rozporządzenia Ministra … z dnia 10 grudnia 2018 r. w sprawie …”,
+    // ale nie przez koniec zdania (kropka i wielka litera; „r. w sprawie” to nie koniec zdania). (?-i:…), bo przy
+    // IgnoreCase \p{Lu} pasuje też do małych liter.
+    private const string Regulation = @"rozporządze\p{L}*\s+(?:(?:(?!\.\s+(?-i:\p{Lu}))[^;]){0,200}?\s)?";
 
     public static IReadOnlyList<ActName> All { get; } =
     [
-        new("KP", CitationUnit.Article, [@"(?-i:KP)(?!\p{L})", @"k\.\s?p\.", @"kodeks\p{L}*\s+pracy"]),
-        new("KC", CitationUnit.Article, [@"(?-i:KC)(?!\p{L})", @"k\.\s?c\.", @"kodeks\p{L}*\s+cywiln\p{L}*"]),
+        // „k.p.” i „k.c.”, ale nie „k.p.c.”, „k.p.k.”, „k.p.a.” (inne kodeksy).
+        new("KP", CitationUnit.Article, [@"(?-i:KP)(?!\p{L})", @"k\.\s?p\.(?!\s?\p{L}\.)", @"kodeks\p{L}*\s+pracy"]),
+        new("KC", CitationUnit.Article, [@"(?-i:KC)(?!\p{L})", @"k\.\s?c\.(?!\s?\p{L}\.)", @"kodeks\p{L}*\s+cywiln\p{L}*"]),
 
         StatuteNamed("Ustawa o minimalnym wynagrodzeniu za pracę"),
         StatuteNamed("Ustawa o zatrudnianiu pracowników tymczasowych"),

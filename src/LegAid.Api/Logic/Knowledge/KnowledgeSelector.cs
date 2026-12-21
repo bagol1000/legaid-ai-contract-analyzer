@@ -25,20 +25,18 @@ public sealed class KnowledgeSelector(IKnowledgeSource source, IOptions<Knowledg
     public async Task<KnowledgeSelection> SelectAsync(string query, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
-        var search = source.SearchAsync(query, settings.TopK, cancellationToken);
         var citedLabels = CitationDetector.Find(query).Except(CoreLabels).Take(settings.MaxCitations);
 
-        var core = await FindAllAsync(CoreLabels, cancellationToken);
-        var cited = await FindAllAsync(citedLabels, cancellationToken);
-        var known = core.Concat(cited).Select(f => f.Source).ToHashSet();
-        var found = (await search).Where(f => !known.Contains(f.Source)).ToList();
+        // Wyszukiwanie (wektor z Ollamy) i rdzeń z powołanymi (jedno zapytanie po etykietach) równolegle.
+        var search = source.SearchAsync(query, settings.TopK, cancellationToken);
+        var byLabel = source.FindManyAsync([.. CoreLabels, .. citedLabels], cancellationToken);
+        await Task.WhenAll(search, byLabel);
+
+        var core = byLabel.Result.Where(f => CoreLabels.Contains(f.Source)).ToList();
+        var cited = byLabel.Result.Where(f => !CoreLabels.Contains(f.Source)).ToList();
+        var known = byLabel.Result.Select(f => f.Source).ToHashSet();
+        var found = search.Result.Where(f => !known.Contains(f.Source)).ToList();
 
         return new KnowledgeSelection(core, cited, found);
-    }
-
-    private async Task<IReadOnlyList<KnowledgeFragment>> FindAllAsync(IEnumerable<string> labels, CancellationToken cancellationToken)
-    {
-        var results = await Task.WhenAll(labels.Select(label => source.FindAsync(label, cancellationToken)));
-        return [.. results.SelectMany(fragments => fragments)];
     }
 }
