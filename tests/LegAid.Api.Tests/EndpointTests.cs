@@ -35,6 +35,15 @@ public class EndpointTests
     }
 
     [Fact]
+    public async Task AskReturnsAnswerAndUnverifiedLabels()
+    {
+        var answer = await (await CreateClient().PostAsJsonAsync("/api/agent/ask", new { message = "pytanie" })).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal("Odpowiedź modelu", answer.GetProperty("answer").GetString());
+        Assert.Equal(0, answer.GetProperty("unverifiedLabels").GetArrayLength());
+    }
+
+    [Fact]
     public async Task AskStreamSendsDeltasAndDone()
     {
         var response = await CreateClient().PostAsJsonAsync("/api/agent/ask/stream", new { message = "pytanie" });
@@ -42,7 +51,7 @@ public class EndpointTests
 
         Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("event: delta", body);
-        Assert.EndsWith("event: done\ndata: {}\n\n", body);
+        Assert.EndsWith("event: done\ndata: {\"unverifiedLabels\":[]}\n\n", body);
     }
 
     [Theory]
@@ -74,6 +83,7 @@ public class EndpointTests
         Assert.Equal("high", report.GetProperty("risks")[0].GetProperty("level").GetString());
         Assert.True(report.GetProperty("removedPersonalData").GetProperty("pesel").GetInt32() == 2);
         Assert.Contains("[OSOBA_", report.GetProperty("anonymizedText").GetString());
+        Assert.Equal(JsonValueKind.Array, report.GetProperty("unverifiedLabels").ValueKind);
 
         // Do modelu nie trafiły żadne dane osobowe z umowy.
         var sentToModel = string.Join("\n", _chat.Calls.SelectMany(c => c).Select(m => m.Text));

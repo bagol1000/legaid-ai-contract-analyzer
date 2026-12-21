@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using LegAid.Api.Abstractions;
 using LegAid.Api.Logic;
+using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
@@ -53,24 +54,49 @@ internal sealed class FakeAnonymizer : IAnonymizer
     }
 }
 
+// Udawane źródło przepisów: kilka przepisów w pamięci, wyszukiwanie zwraca wszystkie poza rdzeniem (jak mała baza z pliku).
+// Zapamiętuje zapytania, żeby testy mogły sprawdzić, czego szukał agent.
 internal sealed class FakeKnowledgeSource : IKnowledgeSource
 {
-    public IReadOnlyList<KnowledgeFragment> GetAll() =>
-        [new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej.")];
+    public static readonly KnowledgeFragment[] Fragments =
+    [
+        new("KC art. 385¹", "Art. 385¹. § 1. Postanowienia umowy zawieranej z konsumentem nie uzgodnione indywidualnie nie wiążą go …"),
+        new("KP art. 18", "Art. 18. § 2. Postanowienia umów mniej korzystne dla pracownika niż przepisy prawa pracy są nieważne …"),
+        new("KC art. 483", "Art. 483. § 1. Można zastrzec w umowie, że naprawienie szkody ... nastąpi przez zapłatę kary umownej."),
+        new("KP art. 36", "Art. 36. § 1. Okres wypowiedzenia umowy o pracę … wynosi: …"),
+        new("Ustawa o prawie autorskim art. 1", "Art. 1. [część 1 z 2] 1. Przedmiotem prawa autorskiego jest …", 1, 2)
+        {
+            ChangesNotInText = ["Dz.U. 2026 poz. 1296, w życie od 2026-11-06"],
+        },
+    ];
+
+    public ConcurrentQueue<SearchQuery> Searches { get; } = new();
+
+    public ConcurrentQueue<IReadOnlyList<string>> Finds { get; } = new();
+
+    public IReadOnlyList<KnowledgeFragment> GetAll() => Fragments;
 
     public Task<IReadOnlyList<KnowledgeFragment>> FindAsync(string label, CancellationToken cancellationToken = default) =>
         FindManyAsync([label], cancellationToken);
 
-    public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
-            [.. labels.SelectMany(label => GetAll().Where(f => f.Source == KnowledgeLabel.Normalize(label)))]);
+    public Task<IReadOnlyList<KnowledgeFragment>> FindManyAsync(IReadOnlyList<string> labels, CancellationToken cancellationToken = default)
+    {
+        Finds.Enqueue(labels);
+        return Task.FromResult<IReadOnlyList<KnowledgeFragment>>(
+            [.. labels.Select(KnowledgeLabel.Normalize).Distinct().SelectMany(label => Fragments.Where(f => f.Source == label))]);
+    }
 
-    public Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
-        Task.FromResult(GetAll());
+    public async Task<IReadOnlyList<KnowledgeFragment>> SearchAsync(string query, int topK, CancellationToken cancellationToken = default) =>
+        (await SearchManyAsync([new SearchQuery(query, topK)], cancellationToken))[0];
 
     public Task<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>> SearchManyAsync(
-        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>([.. queries.Select(_ => GetAll())]);
+        IReadOnlyList<SearchQuery> queries, CancellationToken cancellationToken = default)
+    {
+        foreach (var query in queries)
+            Searches.Enqueue(query);
+        return Task.FromResult<IReadOnlyList<IReadOnlyList<KnowledgeFragment>>>(
+            [.. queries.Select(_ => (IReadOnlyList<KnowledgeFragment>)[.. Fragments.Where(f => !KnowledgeSelector.CoreLabels.Contains(f.Source))])]);
+    }
 }
 
 // Stała chwila, żeby testy nie zależały od dnia uruchomienia.
@@ -86,8 +112,10 @@ internal static class TestAgents
     public static readonly LegalTools Tools = new(Options.Create(new MinimumWageOptions { Rates = new() { ["2026"] = new(4806m, 31.40m) } }));
 
     public static AgentMessages Messages(bool knowledgeEnabled = true, DateTimeOffset? now = null, DateOnly? clockToday = null) =>
-        new(new FakeKnowledgeSource(),
-            Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }),
+        new(Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }),
             Options.Create(new ClockOptions { Today = clockToday }),
             new FixedTimeProvider(now ?? Now));
+
+    public static KnowledgeSelector Selector(IKnowledgeSource source, bool knowledgeEnabled = true) =>
+        new(source, Options.Create(new KnowledgeOptions { Enabled = knowledgeEnabled }));
 }

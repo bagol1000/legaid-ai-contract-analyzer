@@ -1,3 +1,4 @@
+using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Prompts;
 using LegAid.Api.Logic.Tools;
 using LegAid.Api.Model;
@@ -11,9 +12,10 @@ public sealed class ClauseReviewerAgent(IChatClient chatClient, AgentMessages ag
     public async Task<IReadOnlyList<ContractRisk>> ReviewAsync(
         ContractOverview overview,
         ContractClause clause,
+        KnowledgeSelection knowledge,
         CancellationToken cancellationToken = default)
     {
-        var messages = agentMessages.Start(ContractAnalysisPrompts.Reviewer);
+        var messages = agentMessages.Start(ContractAnalysisPrompts.Reviewer, knowledge);
         messages.Add(new(ChatRole.User, $"""
             Rodzaj umowy: {overview.ContractType}
             Streszczenie: {overview.Summary}

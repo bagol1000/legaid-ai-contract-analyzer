@@ -12,4 +12,8 @@ public sealed record ChatTurnDto(string Role, string Text);
 
 /// <param name="Answer">Odpowiedź agenta.</param>
 /// <param name="Model">Model, który wygenerował odpowiedź.</param>
-public sealed record AskResponse(string Answer, string? Model);
+/// <param name="UnverifiedLabels">Etykiety przepisów z odpowiedzi, których agent nie dostał, np. "KP art. 151¹"; czat je oznacza.</param>
+public sealed record AskResponse(string Answer, string? Model, IReadOnlyList<string> UnverifiedLabels);
+
+/// <summary>Dane zdarzenia 'done' na końcu odpowiedzi strumieniowej.</summary>
+public sealed record AskDoneDto(IReadOnlyList<string> UnverifiedLabels);

@@ -26,13 +26,15 @@ public sealed record ContractRisk(
 /// <param name="MissingClauses">Brakujące istotne postanowienia.</param>
 /// <param name="RemovedPersonalData">Dane osobowe usunięte przed analizą.</param>
 /// <param name="AnonymizedText">Tekst umowy, który dostali agenci.</param>
+/// <param name="UnverifiedLabels">Etykiety przepisów z raportu, których agent nie dostał (mógł je podać z pamięci); do oznaczenia.</param>
 public sealed record ContractReport(
     string ContractType,
     string Summary,
     IReadOnlyList<ContractRisk> Risks,
     IReadOnlyList<string> MissingClauses,
     IReadOnlyDictionary<PersonalDataKind, int> RemovedPersonalData,
-    string AnonymizedText);
+    string AnonymizedText,
+    IReadOnlyList<string> UnverifiedLabels);
 
 public enum ContractAnalysisStage
 {

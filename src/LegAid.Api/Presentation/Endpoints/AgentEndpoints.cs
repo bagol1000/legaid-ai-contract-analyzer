@@ -17,7 +17,7 @@ public static class AgentEndpoints
         group.MapPost("/ask/stream", AskStream)
             .WithName("AskLegalAgentStream")
             .WithSummary("Jak /ask, ale odpowiedź przychodzi na bieżąco jako Server-Sent Events: "
-                + "zdarzenia 'delta' z kolejnymi kawałkami tekstu, na końcu 'done' albo 'error'.");
+                + "zdarzenia 'delta' z kolejnymi kawałkami tekstu, na końcu 'done' (z unverifiedLabels) albo 'error'.");
 
         return app;
     }
@@ -34,7 +34,7 @@ public static class AgentEndpoints
 
         var answer = await agent.AskAsync(request.Message!, ToHistory(request), cancellationToken);
 
-        return TypedResults.Ok(new AskResponse(answer.Text, answer.Model));
+        return TypedResults.Ok(new AskResponse(answer.Text, answer.Model, answer.UnverifiedLabels));
     }
 
     private static Results<ServerSentEventsResult<string>, ValidationProblem> AskStream(
@@ -50,8 +50,13 @@ public static class AgentEndpoints
 
         var events = ServerSentEventStream.Create(
             agent.AskStreamingAsync(request.Message!, ToHistory(request), cancellationToken),
-            chunk => ServerSentEventStream.Event("delta", chunk),
-            ServerSentEventStream.Event("done", new { }),
+            update => update switch
+            {
+                LegalAgentTextDelta delta => ServerSentEventStream.Event("delta", delta.Text),
+                LegalAgentCompleted completed => ServerSentEventStream.Event("done", new AskDoneDto(completed.UnverifiedLabels)),
+                _ => throw new ArgumentOutOfRangeException(nameof(update))
+            },
+            lastEvent: null,
             loggerFactory.CreateLogger(typeof(AgentEndpoints)),
             cancellationToken);
 

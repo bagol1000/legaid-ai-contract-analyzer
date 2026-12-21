@@ -37,6 +37,59 @@ public class ContractAnalyzerTests
         Assert.DoesNotContain(chat.Calls.SelectMany(c => c), m => m.Text.Contains("Jan Kowalski"));
     }
 
+    // Analityk szuka po początku umowy, a recenzenci po samych paragrafach, wszystkich jednym wywołaniem wyszukiwania.
+    [Fact]
+    public async Task AnalystSearchesBeginningAndReviewersSearchParagraphs()
+    {
+        var knowledge = new FakeKnowledgeSource();
+        var longContract = Contract + "\n" + string.Concat(Enumerable.Range(10, 40).Select(i => $"§ {i}. Strony ustalają postanowienie numer {i} o długiej treści.\n"));
+
+        await AnalyzeAsync(new FakeChatClient(Respond), longContract, knowledge);
+
+        var searches = knowledge.Searches.ToList();
+        Assert.StartsWith("UMOWA NAJMU zawarta z [OSOBA_1]", searches[0].Text);
+        Assert.True(searches[0].Text.Length <= 2000);
+        Assert.Equal(1 + 43, searches.Count);
+        Assert.Equal("§ 1. Przedmiotem najmu jest lokal.", searches[1].Text);
+    }
+
+    // Każdy recenzent dostaje przepisy dobrane do swojego paragrafu, a weryfikator przepisy powołane w zgłoszonych problemach.
+    [Fact]
+    public async Task AgentsGetSelectedKnowledge()
+    {
+        var chat = new FakeChatClient(Respond);
+        var knowledge = new FakeKnowledgeSource();
+
+        await AnalyzeAsync(chat, Contract, knowledge);
+
+        var reviewer = chat.Calls.First(c => c[0].Text == ContractAnalysisPrompts.Reviewer);
+        Assert.Contains("[KC art. 385¹]", reviewer[1].Text);
+        Assert.Contains("[KC art. 483]", reviewer[2].Text);
+        var verifier = chat.Calls.Single(c => c[0].Text == ContractAnalysisPrompts.Verifier);
+        Assert.Contains("[KC art. 483]", verifier[2].Text);
+        Assert.DoesNotContain("[KP art. 36]", verifier[2].Text);
+        Assert.Contains("KC art. 483", knowledge.Finds.Last());
+    }
+
+    // Etykiety, których agent nie dostał (podane z pamięci), raport oznacza, ale ich nie usuwa.
+    [Fact]
+    public async Task ReportMarksLabelsAgentsDidNotGet()
+    {
+        var chat = new FakeChatClient(messages => messages[0].Text switch
+        {
+            ContractAnalysisPrompts.Analyst => """{"contractType":"umowa najmu","summary":"Najem.","missingClauses":["Brak terminu zwrotu kaucji [Ustawa o ochronie praw lokatorów art. 6]."]}""",
+            ContractAnalysisPrompts.Verifier => messages[^1].Text[messages[^1].Text.IndexOf('{')..],
+            _ when messages[^1].Text.Contains("§ 5.") =>
+                Risks(new("§ 5", "Kara [KC art. 483] i [KC art. 9999].", ["KC art. 483", "KC art. 484 § 1"], "High", "Odsetki.")),
+            _ => NoRisks,
+        });
+
+        var report = Assert.IsType<ContractAnalysisCompleted>((await AnalyzeAsync(chat, Contract))[^1]).Report;
+
+        Assert.Equal(["KC art. 484 § 1"], report.Risks[0].LegalBasis.Skip(1));
+        Assert.Equal(["KC art. 484", "KC art. 9999", "Ustawa o ochronie praw lokatorów art. 6"], report.UnverifiedLabels);
+    }
+
     [Fact]
     public async Task SkipsVerifierWhenNoRisksFound()
     {
@@ -72,11 +125,12 @@ public class ContractAnalyzerTests
 
     private sealed record Risk(string Clause, string Problem, string[] LegalBasis, string Level, string Suggestion);
 
-    private static async Task<List<ContractAnalysisUpdate>> AnalyzeAsync(FakeChatClient chat, string contract)
+    private static async Task<List<ContractAnalysisUpdate>> AnalyzeAsync(FakeChatClient chat, string contract, FakeKnowledgeSource? knowledge = null)
     {
         var messages = TestAgents.Messages();
         var analyzer = new ContractAnalyzer(
             new FakeAnonymizer(),
+            TestAgents.Selector(knowledge ?? new FakeKnowledgeSource()),
             new ContractAnalystAgent(chat, messages),
             new ClauseReviewerAgent(chat, messages, TestAgents.Tools),
             new ReportVerifierAgent(chat, messages));

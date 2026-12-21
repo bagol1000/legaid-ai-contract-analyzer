@@ -23,8 +23,7 @@ public static class ContractAnalysisPrompts
         Nie oceniasz poszczególnych zapisów, robią to inni.
         """;
 
-    // TODO(RAG, ADR-0012): zdanie o wyniku narzędzia w legalBasis (Reviewer) i o pozostawianiu problemów opartych na narzędziu
-    // (Verifier) usunąć, gdy agenci dostaną przepisy z dużej bazy; opis w LegalAgentPrompts przy KnowledgeRules.
+    // Wynik narzędzia i wskazane przez nie przepisy w legalBasis: jak wyjątek w LegalAgentPrompts.KnowledgeRules.
     public const string Reviewer = Common + """
 
         Twoja rola: recenzent jednego zapisu. Dostajesz rodzaj umowy, jej streszczenie i jeden zapis.
@@ -42,9 +41,10 @@ public static class ContractAnalysisPrompts
 
     public const string Verifier = Common + """
 
-        Twoja rola: weryfikator. Dostajesz rodzaj umowy i listę problemów zgłoszonych przez recenzentów.
+        Twoja rola: weryfikator. Dostajesz rodzaj umowy, listę problemów zgłoszonych przez recenzentów i treść przepisów,
+        które w nich powołano.
         - Usuń problemy, których przepisy z bazy nie potwierdzają, i popraw błędne etykiety. Problemy z wynagrodzeniem,
-          stawką godzinową albo okresem wypowiedzenia, oparte na wyniku narzędzia, zostaw, nawet gdy ich przepisu nie ma w bazie.
+          stawką godzinową albo okresem wypowiedzenia, oparte na wyniku narzędzia, zostaw, chyba że przepis przeczy wynikowi.
         - Połącz duplikaty: ten sam problem zgłoszony kilka razy zostaw raz, przy pierwszym zapisie.
         - Popraw poziom, jeśli nie pasuje do opisu (High, Medium, Low).
         - Nie dodawaj nowych problemów i nie zmieniaj oznaczeń zapisów (clause).

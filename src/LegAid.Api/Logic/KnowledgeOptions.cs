@@ -13,7 +13,8 @@ public sealed class KnowledgeOptions
     // false = agent odpowiada bez bazy przepisów, tylko z wiedzy modelu.
     public bool Enabled { get; set; } = true;
 
-    // Skąd przepisy. Gdy Postgres nie działa, zapytanie kończy się błędem, bez cichego powrotu do pliku (ADR-0012).
+    // Skąd przepisy; appsettings.json ustawia Postgres. Gdy Postgres nie działa, zapytanie kończy się błędem, bez cichego
+    // powrotu do pliku (ADR-0012). Testy wymuszają File.
     public KnowledgeSourceKind Source { get; set; } = KnowledgeSourceKind.File;
 
     // Ile różnych przepisów zwraca wyszukiwanie (ADR-0012: 15, do potwierdzenia w ewaluacji).

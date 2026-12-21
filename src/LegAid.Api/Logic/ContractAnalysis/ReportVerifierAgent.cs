@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Prompts;
 using LegAid.Api.Model;
 using Microsoft.Extensions.AI;
@@ -11,6 +12,7 @@ public sealed class ReportVerifierAgent(IChatClient chatClient, AgentMessages ag
     public async Task<IReadOnlyList<ContractRisk>> VerifyAsync(
         ContractOverview overview,
         IReadOnlyList<ContractRisk> risks,
+        KnowledgeSelection knowledge,
         CancellationToken cancellationToken = default)
     {
         if (risks.Count == 0)
@@ -18,7 +20,7 @@ public sealed class ReportVerifierAgent(IChatClient chatClient, AgentMessages ag
             return risks;
         }
 
-        var messages = agentMessages.Start(ContractAnalysisPrompts.Verifier);
+        var messages = agentMessages.Start(ContractAnalysisPrompts.Verifier, knowledge);
         messages.Add(new(ChatRole.User, $"""
             Rodzaj umowy: {overview.ContractType}
 
