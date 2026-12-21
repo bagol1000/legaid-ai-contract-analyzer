@@ -24,7 +24,10 @@ Do zrobienia teraz, po kolei:
      Do sprawdzenia przy tym:
      - czas: serwer liczy ok. 285 tokenów na sekundę (paragraf 1000 znaków ok. 1,8 s), więc umowa z 20 paragrafami to kilkadziesiąt sekund samych wektorów; zmierzyć i ewentualnie skracać zapytanie albo liczyć paragrafy równolegle z analitykiem,
      - zawężanie do kategorii (`category`): pytanie o zakaz konkurencji z KP zwraca głównie ustawę o ochronie konkurencji i konsumentów; przepis z KP dokłada wtedy wykrywanie powołań.
-   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja.
+   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja. Ustalone 2026-12-22:
+     - precyzja powołań w ewaluacji z `unverifiedLabels` z API (przepis, którego agent nie dostał, oblewa przypadek), a nie tylko „etykieta istnieje w bazie”; ostrzejsze i zgodne z ADR-0004,
+     - sprawdzić, czy analityk wskazuje brakujące postanowienia (w teście na żywo nie wskazał żadnych),
+     - przy każdej odpowiedzi zapisywać, skąd był przepis (wyszukiwanie, powołanie, narzędzie), żeby dało się rozstrzygnąć takie przypadki jak KP art. 30 w czacie.
 
 Kroki:
 1. **Zestaw testowy wyszukiwania** (zrobiony, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
