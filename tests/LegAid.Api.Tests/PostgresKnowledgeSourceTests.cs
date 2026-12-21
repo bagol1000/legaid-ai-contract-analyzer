@@ -91,6 +91,17 @@ public sealed class PostgresKnowledgeSourceTests(PostgresFixture fixture) : ICla
         Assert.Equal([1, 2, 3, 4], found.Where(f => f.Parts == 4).Select(f => f.Part));
     }
 
+    // Nowelizacje spoza tekstu jednolitego: model ma wiedzieć, że tekst może być nieaktualny.
+    [SkippableFact]
+    public async Task FragmentsCarryChangesNotInText()
+    {
+        var pit = Assert.Single(await Source().FindAsync("Ustawa o podatku dochodowym od osób fizycznych art. 1"));
+        var kp = Assert.Single(await Source().FindAsync("KP art. 1"));
+
+        Assert.Contains(pit.ChangesNotInText, change => change.StartsWith("Dz.U. "));
+        Assert.Empty(kp.ChangesNotInText);
+    }
+
     [SkippableFact]
     public async Task FindReturnsEmptyForUnknownLabel()
     {

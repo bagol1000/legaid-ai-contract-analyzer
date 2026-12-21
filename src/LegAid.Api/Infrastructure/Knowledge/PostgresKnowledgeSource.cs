@@ -53,7 +53,7 @@ public sealed class PostgresKnowledgeSource(
             return [];
 
         await using var command = db.CreateCommand(
-            "SELECT nr, label, text, part, parts FROM przepisy WHERE label = ANY($1) ORDER BY array_position($1, label), nr");
+            "SELECT nr, label, text, part, parts, changes_not_in_text FROM przepisy WHERE label = ANY($1) ORDER BY array_position($1, label), nr");
         command.Parameters.Add(new NpgsqlParameter { Value = normalized });
         return [.. (await ReadRowsAsync(command, cancellationToken)).Select(r => r.Fragment)];
     }
@@ -90,7 +90,7 @@ public sealed class PostgresKnowledgeSource(
 
         // Krótki artykuł w całości (parts = 1, także drugie brzmienie), z długiego część 1 i trafiona część.
         await using var command = db.CreateCommand(
-            "SELECT nr, label, text, part, parts FROM przepisy WHERE label = ANY($1) AND (parts = 1 OR part = 1 OR nr = ANY($2))");
+            "SELECT nr, label, text, part, parts, changes_not_in_text FROM przepisy WHERE label = ANY($1) AND (parts = 1 OR part = 1 OR nr = ANY($2))");
         command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Label).ToArray() });
         command.Parameters.Add(new NpgsqlParameter { Value = best.Select(h => h.Nr).ToArray() });
         return SearchRanking.InRankOrder(await ReadRowsAsync(command, cancellationToken), best);
@@ -112,7 +112,10 @@ public sealed class PostgresKnowledgeSource(
         while (await reader.ReadAsync(cancellationToken))
         {
             rows.Add(new KnowledgeRow(reader.GetInt32(0),
-                new KnowledgeFragment(reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4))));
+                new KnowledgeFragment(reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4))
+                {
+                    ChangesNotInText = reader.GetFieldValue<string[]>(5),
+                }));
         }
 
         return rows;

@@ -13,6 +13,13 @@ public static partial class KnowledgeLabel
         return match.Success ? $"{match.Groups["act"].Value} {match.Groups["unit"].Value} {match.Groups["num"].Value}" : null;
     }
 
+    // Akt z etykiety, np. „KC” z „KC art. 484 § 2”.
+    public static string? Act(string label)
+    {
+        var match = Pattern().Match(label.Trim());
+        return match.Success ? match.Groups["act"].Value : null;
+    }
+
     [GeneratedRegex(@"^(?<act>.+?),? (?<unit>art\.|§) (?<num>\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*)")]
     private static partial Regex Pattern();
 }
