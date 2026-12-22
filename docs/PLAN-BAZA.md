@@ -2,31 +2,41 @@
 
 Cel: analizator głównie umów o pracę, docelowo dowolnych umów, więc duża baza zamiast 20 artykułów. RAG zastąpi ADR-0003 (nowy ADR-0012). Źródło bazy opisuje ADR-0010, wybór brzmienia ADR-0009. Co już zrobiono: `ZMIANY-BAZA.md`, braki: `BAZA-BRAKI.md`.
 
-## Następne kroki (stan na 2026-12-09)
+## Następne kroki (stan na 2026-12-21)
 
 Ustalone:
-- Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Linux), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo.
+- Baza wektorowa: **Postgres z pgvector** na serwerze jednego z członków zespołu (Debian, GTX 1060 6 GB), dostęp przez VPN Tailscale. pgAdmin służy tylko do podglądu bazy. Dane połączenia i hasło w user-secrets, nie w repo. Instalacja: `SERWER.md`.
 - **Na razie bez trybu zapasowego**: gdy serwer z bazą jest niedostępny, RAG nie działa (ryzyko na pokazie).
-- **Wyszukiwanie hybrydowe**: pgvector (podobieństwo znaczeniowe) + wyszukiwanie pełnotekstowe Postgresa (dokładne numery i terminy), łączone przez RRF (suma `1/(60 + miejsce)` z obu list).
-- Model embeddingów wybieramy testem (krok 2); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać.
+- **Wyszukiwanie** (ADR-0012): same wektory, 15 najlepszych przepisów; powołania („art. 101¹ KP”) wykrywa kod i dokłada je po etykiecie. Hybryda z pełnotekstowym odpadła, bo w teście pogorszyła wynik.
+- **Model embeddingów** (ADR-0012): `qwen3-embedding:4b` w Ollamie na tym samym serwerze (recall@15 0,994, 4 GB pamięci karty); przy każdym rekordzie zapisujemy nazwę modelu, bo wektorów z różnych modeli nie da się porównywać. Później ewentualnie OpenRouter albo `voyage-4`.
+
+Do zrobienia teraz, po kolei:
+1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Ollama z modelem na serwerze też działa (GPU, ok. 230 ms na pytanie przez Tailscale).
+2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
+3. Wektory z serwera zgadzają się z zapisanymi w bazie (podobieństwo 0,9998, ten sam plik modelu); test z pytaniami liczonymi na serwerze: recall@15 0,994.
+4. RAG w API (sekcja 3), w trzech etapach, każdy osobnym PR-em:
+   - **Etap 1, aplikacja widzi bazę:** `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (domyślnie Postgres; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów.
+   - **Etap 2, agenci dostają znalezione przepisy:** zapytanie dla każdego agenta, poprawki promptów (`TODO(RAG, ADR-0012)`, dopiski części, nieaktualny tekst), sprawdzanie powołań w kodzie.
+   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja.
 
 Kroki:
-1. **Zestaw testowy wyszukiwania**: 40–60 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). Propozycję przygotowuje Claude, przepisy sprawdza zespół. Przyda się też później w ewaluacji RAG.
-2. **Test modeli embeddingów** (skrypt w `tools/`, sama wyszukiwarka bez LLM i bez Postgresa): recall@10 i MRR na zestawie z kroku 1. Kandydaci:
+1. **Zestaw testowy wyszukiwania** (zrobiony, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
+2. **Test modeli embeddingów** (zrobiony, wyniki w `EWALUACJA-WYNIKI.md`; skrypt w `tools/embedding-test/`, sama wyszukiwarka bez LLM i bez Postgresa): recall@10 i MRR na zestawie z kroku 1. Kandydaci:
    - z API: OpenAI `text-embedding-3-small` i `text-embedding-3-large`, Jina `jina-embeddings-v3`, Mistral `mistral-embed`, Voyage `voyage-4`,
-   - otwarte: `stella-pl-retrieval` (wersja 8k, czyta długie teksty) i `Qwen3-Embedding` (0.6B na procesorze, 8B tylko z kartą graficzną ok. 16 GB).
+   - otwarte, liczone na RTX 5060 (8 GB) jednego z członków zespołu: `stella-pl-retrieval` (wersja 8k, czyta długie teksty), `Qwen3-Embedding-0.6B` i `Qwen3-Embedding-4B` (8-bit). `Qwen3-Embedding-8B` odpada, bo nie mieści się w 8 GB.
    Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
-   Przed testem: sprawdzić, czy serwer z bazą albo któryś komputer ma kartę graficzną NVIDIA (ile GB), i założyć konta z kluczami API w Jina, Mistral i Voyage.
-3. **ADR-0012**: pgvector, wyszukiwanie hybrydowe z RRF, wybrany model embeddingów, brak trybu zapasowego.
-4. **Schemat bazy** (`db/schema.sql`): tabela przepisów z polami z `przepisy.jsonl`, `embedding` (wymiar wybranego modelu; powyżej 2000 wymiarów indeks tylko na `halfvec` albo bez indeksu, co przy kilku tysiącach rekordów wystarcza), nazwa modelu, kolumna pełnotekstowa (konfiguracja `simple`, Postgres nie ma polskiego słownika).
-5. **Ładowanie bazy**: krok w narzędziu, który liczy embeddingi i zapisuje rekordy do Postgresa, przeliczając tylko zmienione.
+   Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
+   Mistral pominięty: darmowy tryb nie obejmuje API.
+3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
+4. **Schemat bazy** (zrobiony, `db/schema.sql`): tabela `przepisy` z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu) i nazwą modelu; tabela `embeddingi` z policzonymi wektorami według skrótu tekstu.
+5. **Ładowanie bazy** (zrobione): `dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj` liczy brakujące wektory w Ollamie, zapisuje je po każdej paczce (przerwane ładowanie wznawia się) i podmienia tabelę `przepisy` w jednej transakcji. Połączenie (`ConnectionStrings:Knowledge`) i adres Ollamy (`Embeddings:OllamaUrl`) w user-secrets wspólnych z `LegAid.Api`. Sprawdzenie: `python tools/embedding-test/test_postgres.py`.
 Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
 
 6. Dalej sekcje 3–5 niżej: `Search` w API, zapytania agentów, sprawdzanie powołań, ewaluacja i porównanie z wynikiem bazowym.
 
 Później, gdy RAG działa na co dzień: **automatyczne monitorowanie zmian w prawie**, działające samo, bez ręcznego uruchamiania. Zadanie według harmonogramu (np. codziennie; cron na serwerze z bazą albo GitHub Actions) w trybie „tylko sprawdź” pyta API Sejmu o nowelizacje i nowe teksty jednolite aktów z `acts.json` i zgłasza je (zgłoszenie na GitHubie albo mail); w wersji pełnej przebudowuje bazę i otwiera PR z diffem przepisów.
 
-Przed tym wszystkim: PR z gałęzi `baza-przepisow-i-brzmienia` (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń z ADR-0011, zmiany w czacie, skille, dokumentacja) czeka na założenie i przegląd.
+PR #4 (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń, skille) jest scalony; zmiany z kroków 1–3 pójdą kolejnym PR-em.
 
 ## 1. Źródła
 
@@ -54,7 +64,7 @@ Narzędzie `tools/LegAid.KnowledgeBuilder` jest gotowe (opis w `ZMIANY-BAZA.md`)
 ## 3. Wyszukiwanie w API
 
 - `IKnowledgeSource` dostaje `Search(query, topK, kategorie)`. Nowa implementacja w `Infrastructure/Knowledge` pyta Postgresa z pgvector (Npgsql); embedding pytania liczy tym samym modelem co bazę.
-- **Hybrydowo:** pgvector i wyszukiwanie pełnotekstowe Postgresa w jednym zapytaniu, łączone przez RRF. Samo wyszukiwanie po słowach gubiło kiedyś art. 117 KC, same embeddingi bywają słabe na numerach i terminach prawnych.
+- **Powołania wprost** (ADR-0012): przed wyszukiwaniem wyrażenia regularne znajdują w zapytaniu powołania („art. 101¹ KP”, „art. 750 Kodeksu cywilnego”, „§ 3 rozporządzenia …”), zamieniają je na etykiety i dokładają te przepisy przez `Find`. Wyszukiwania pełnotekstowego nie ma (w teście pogorszyło wynik).
 - **Stały rdzeń** zawsze w kontekście: KC art. 385¹–385³ (klauzule niedozwolone), KP art. 18 (postanowienia mniej korzystne od przepisów są nieważne).
 - **Zapytanie dla każdego agenta:**
   - recenzent: rodzaj umowy i treść paragrafu,
@@ -62,7 +72,7 @@ Narzędzie `tools/LegAid.KnowledgeBuilder` jest gotowe (opis w `ZMIANY-BAZA.md`)
   - weryfikator: przepisy, które dostali recenzenci,
   - czat: pytanie i kilka ostatnich wiadomości.
 - `AgentMessages.Start(instrukcje, zapytanie)`: najpierw reguły i stały rdzeń (stały początek pod cache promptu), potem znalezione przepisy.
-- Ustawienia w `appsettings.json`: `Knowledge:TopK` (start: 10), model embeddingów; dane połączenia z bazą w user-secrets.
+- Ustawienia w `appsettings.json`: `Knowledge:TopK` (start: 15), model embeddingów i adres Ollamy; dane połączenia z bazą w user-secrets.
 - **Pola rekordów, o których model musi wiedzieć** (reguły w `LegalAgentPrompts.KnowledgeRules`):
   - `part`/`parts`: długi artykuł jest w kilku rekordach z tą samą etykietą i dopiskiem `[część 2 z 9]`; dopisek nie jest przepisem, a powołanie to sama etykieta,
   - `changesNotInText`: akt ma nowelizację spoza tekstu jednolitego, więc przy jego przepisach trzeba dodać dopisek, że tekst może być nieaktualny, i kazać modelowi o tym wspomnieć,
