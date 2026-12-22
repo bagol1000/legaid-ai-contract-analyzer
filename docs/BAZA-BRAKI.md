@@ -55,3 +55,4 @@ Takie nowelizacje nie są w tekście. Każdy przepis z takiego aktu ma je w polu
 - Załączniki aktów (tabele, wzory) są pomijane. Potrzebne dopisujemy ręcznie w `tools/LegAid.KnowledgeBuilder/reczne/`. W obecnych aktach mają je: prawa konsumenta (wzór pouczenia i formularza odstąpienia), podróże służbowe (diety i limity za granicą), świadectwo pracy (wzór), dokumentacja pracownicza.
 - Wyraz złożony przeniesiony do następnej linii (np. „higieniczno-sanitarne”) zostanie sklejony bez dywizu, jeśli w akcie nie występuje nigdzie indziej.
 - Przy aktach bez wcześniejszego tekstu z HTML nie ma listy kontrolnej, więc ich wynik trzeba przejrzeć ręcznie.
+- Części długiego artykułu (68 artykułów, głównie PIT; w KP art. 180, 183, 229) nie powtarzają jego wstępu, więc np. środek słowniczka jest niezrozumiały bez części 1. Na razie `Search` dokłada część 1 do trafionej; na później: powtarzać wstęp w każdej części (przebudowa bazy i wektorów).

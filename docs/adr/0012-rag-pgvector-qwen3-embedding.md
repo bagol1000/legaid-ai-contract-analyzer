@@ -1,6 +1,6 @@
 # ADR-0012: RAG na Postgresie z pgvector, embeddingi Qwen3-Embedding w Ollamie na serwerze, powołania wykrywane w kodzie
 
-- Status: Proponowana
+- Status: Zaakceptowana (2026-12-21)
 - Data: 2026-12-09, zmieniona 2026-12-20 (model w Ollamie zamiast OpenRoutera)
 - Decydenci: Adam Bagiński, Krzysztof Dąbrowski, Adam Drogowski
 

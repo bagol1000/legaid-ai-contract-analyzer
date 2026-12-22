@@ -45,3 +45,16 @@ psql "host=<adres-tailscale> dbname=legaid user=legaid" -c "select extversion fr
 ```
 
 Pierwsze ma zwrócić wektor (2560 liczb), drugie wersję pgvector.
+
+## 4. Aplikacja
+
+Dane połączenia i adres Ollamy w user-secrets (wspólne dla `LegAid.Api` i narzędzia ładującego bazę):
+
+```
+dotnet user-secrets set ConnectionStrings:Knowledge "Host=<adres-tailscale>;Database=legaid;Username=legaid;Password=..." --project src/LegAid.Api
+dotnet user-secrets set Embeddings:OllamaUrl "http://<adres-tailscale>:11434" --project src/LegAid.Api
+```
+
+Duża baza w API: `Knowledge:Source` = `Postgres` (w `appsettings.json` albo `$env:Knowledge__Source = "Postgres"`). Przy starcie log pokazuje liczbę przepisów i model; inny model niż `Embeddings:Model` zatrzymuje aplikację. W trybie Development `GET /api/knowledge/search?q=…` pokazuje przepisy, które dostałby agent. Testy na tej bazie: `dotnet test tests/LegAid.Api.Tests --filter Category=Postgres` (bez user-secrets albo VPN są pomijane).
+
+GTX 1060 liczy ok. 285 tokenów na sekundę: krótkie pytanie ok. 0,25 s, 8000 znaków ok. 8,5 s.

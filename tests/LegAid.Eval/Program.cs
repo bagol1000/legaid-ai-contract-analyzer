@@ -14,9 +14,13 @@ var cases = JsonSerializer.Deserialize<EvalCases>(
     File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases.json")),
     new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 var repoRoot = FindRepoRoot();
-// Precyzja powołań: każda powołana etykieta musi istnieć w bazie, z której korzysta serwer.
+// Precyzja powołań: każda powołana etykieta musi istnieć w bazie, z której korzysta serwer: małej z pliku albo dużej
+// (Knowledge:Source); etykiety obu, bo ewaluacja nie wie, którą wybrał serwer.
 var knowledgeLabels = Checks.KnowledgeLabels(
     File.ReadLines(Path.Combine(repoRoot, "src", "LegAid.Api", "Infrastructure", "Knowledge", "przepisy.txt")));
+knowledgeLabels.UnionWith(File.ReadLines(Path.Combine(repoRoot, "knowledge", "przepisy.jsonl"))
+    .Where(line => line.Length > 0)
+    .Select(line => JsonDocument.Parse(line).RootElement.GetProperty("label").GetString()!));
 
 using var http = new HttpClient { BaseAddress = new Uri(url), Timeout = TimeSpan.FromSeconds(180) };
 

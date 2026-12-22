@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Prompts;
 using Microsoft.Extensions.AI;
 
@@ -11,14 +12,16 @@ public sealed record ContractOverview(
     [property: Description("Brakujące istotne postanowienia, każde jednym zdaniem z etykietą przepisu")] List<string> MissingClauses);
 
 // Agent 1: czyta całą umowę, określa jej rodzaj, streszcza ją i wskazuje luki.
-public sealed class ContractAnalystAgent(IChatClient chatClient, AgentMessages agentMessages)
+public sealed class ContractAnalystAgent(IChatClient chatClient, AgentMessages agentMessages, ILogger<ContractAnalystAgent> logger)
 {
-    public async Task<ContractOverview> AnalyzeAsync(string contractText, CancellationToken cancellationToken = default)
+    public async Task<ContractOverview> AnalyzeAsync(
+        string contractText, KnowledgeSelection knowledge, CancellationToken cancellationToken = default)
     {
-        var messages = agentMessages.Start(ContractAnalysisPrompts.Analyst);
+        var messages = agentMessages.Start(ContractAnalysisPrompts.Analyst, knowledge);
         messages.Add(new(ChatRole.User, contractText));
 
         var response = await chatClient.GetResponseAsync<ContractOverview>(messages, cancellationToken: cancellationToken);
+        logger.LogUsage("Analityk", response);
 
         return response.Result;
     }

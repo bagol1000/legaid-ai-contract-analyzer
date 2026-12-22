@@ -35,6 +35,15 @@ public class EndpointTests
     }
 
     [Fact]
+    public async Task AskReturnsAnswerAndUnverifiedLabels()
+    {
+        var answer = await (await CreateClient().PostAsJsonAsync("/api/agent/ask", new { message = "pytanie" })).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal("Odpowiedź modelu", answer.GetProperty("answer").GetString());
+        Assert.Equal(0, answer.GetProperty("unverifiedLabels").GetArrayLength());
+    }
+
+    [Fact]
     public async Task AskStreamSendsDeltasAndDone()
     {
         var response = await CreateClient().PostAsJsonAsync("/api/agent/ask/stream", new { message = "pytanie" });
@@ -42,7 +51,7 @@ public class EndpointTests
 
         Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("event: delta", body);
-        Assert.EndsWith("event: done\ndata: {}\n\n", body);
+        Assert.EndsWith("event: done\ndata: {\"unverifiedLabels\":[]}\n\n", body);
     }
 
     [Theory]
@@ -74,6 +83,7 @@ public class EndpointTests
         Assert.Equal("high", report.GetProperty("risks")[0].GetProperty("level").GetString());
         Assert.True(report.GetProperty("removedPersonalData").GetProperty("pesel").GetInt32() == 2);
         Assert.Contains("[OSOBA_", report.GetProperty("anonymizedText").GetString());
+        Assert.Equal(JsonValueKind.Array, report.GetProperty("unverifiedLabels").ValueKind);
 
         // Do modelu nie trafiły żadne dane osobowe z umowy.
         var sentToModel = string.Join("\n", _chat.Calls.SelectMany(c => c).Select(m => m.Text));
@@ -106,6 +116,54 @@ public class EndpointTests
         Assert.Equal(expected, response.StatusCode);
     }
 
+    // Podgląd tego, co dostałby agent. Mała baza z pliku: wyszukiwanie zwraca całość bez rdzenia i powołanych.
+    [Fact]
+    public async Task KnowledgeSearchShowsCoreCitedAndFound()
+    {
+        var result = await CreateClient().GetFromJsonAsync<JsonElement>(
+            $"/api/knowledge/search?q={Uri.EscapeDataString("Czy kara umowna z art. 484 KC może być rażąco wygórowana?")}");
+
+        Assert.Contains("KC art. 385¹", Labels(result, "core"));
+        Assert.Equal(["KC art. 484"], Labels(result, "cited"));
+        var found = Labels(result, "found");
+        Assert.Contains("KC art. 483", found);
+        Assert.DoesNotContain("KC art. 484", found);
+        Assert.DoesNotContain("KC art. 385¹", found);
+        var first = result.GetProperty("core")[0];
+        Assert.Equal(1, first.GetProperty("part").GetInt32());
+        Assert.StartsWith("Art. 385¹", first.GetProperty("text").GetString());
+
+        static List<string?> Labels(JsonElement result, string group) =>
+            [.. result.GetProperty(group).EnumerateArray().Select(f => f.GetProperty("label").GetString())];
+    }
+
+    [Fact]
+    public async Task KnowledgeSearchRejectsEmptyQuery()
+    {
+        var response = await CreateClient().GetAsync("/api/knowledge/search?q=%20");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // Podgląd wyszukiwania jest dla zespołu, poza trybem Development go nie ma.
+    [Fact]
+    public async Task KnowledgeSearchIsOnlyInDevelopment()
+    {
+        var response = await Factory(environment: "Production").CreateClient().GetAsync("/api/knowledge/search?q=urlop");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // Postgres bez danych połączenia to błąd przy starcie, a nie ciche przejście na plik (ADR-0012).
+    [Fact]
+    public void PostgresSourceWithoutConnectionStringFailsAtStartup()
+    {
+        var factory = Factory(settings: new() { ["Knowledge:Source"] = "Postgres", ["ConnectionStrings:Knowledge"] = "" });
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("ConnectionStrings:Knowledge", error.ToString());
+    }
+
     [Fact]
     public void MinimumWageRatesComeFromAppsettings()
     {
@@ -116,10 +174,15 @@ public class EndpointTests
 
     private HttpClient CreateClient() => Factory().CreateClient();
 
-    private WebApplicationFactory<Program> Factory() =>
+    private WebApplicationFactory<Program> Factory(string environment = "Development", Dictionary<string, string>? settings = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseEnvironment(environment);
             builder.UseSetting("OpenAI:ApiKey", "test");
+            // Testy zawsze na małej bazie z pliku, nawet gdy ktoś ma w user-secrets Knowledge:Source = Postgres.
+            builder.UseSetting("Knowledge:Source", "File");
+            foreach (var (key, value) in settings ?? [])
+                builder.UseSetting(key, value);
             builder.ConfigureServices(services => services.AddSingleton<IChatClient>(_chat));
         });
 

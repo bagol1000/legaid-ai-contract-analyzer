@@ -10,6 +10,8 @@ dotnet user-secrets set "OpenAI:ApiKey" "sk-..."
 
 Albo tylko na bieżące okno: `$env:OpenAI__ApiKey = "sk-..."`.
 
+Przepisy są w bazie na serwerze zespołu: potrzebny Tailscale i user-secrets z danymi połączenia i adresem Ollamy (`SERWER.md`, sekcja 4). Bez serwera: `$env:Knowledge__Source = "File"` (mała baza z pliku).
+
 ## Na zajęciach
 
 1. Okno 1, serwer:
@@ -19,13 +21,13 @@ Albo tylko na bieżące okno: `$env:OpenAI__ApiKey = "sk-..."`.
    dotnet run
    ```
 
-   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: wczytano 22 przepisów`.
+   Czekamy na `Now listening on: http://localhost:5080`. Wyżej powinno być `Baza wiedzy: Postgres, 3616 przepisów, model qwen3-embedding:4b` (z małą bazą: `Baza wiedzy: plik, wczytano 22 przepisów`).
 
 2. W przeglądarce otwieramy `http://localhost:5080`. Nad polem wpisywania są przyciski z pytaniami z listy niżej: kliknięcie wpisuje tekst, a wysyłamy go klawiszem Enter albo przyciskiem „Wyślij”. Czat pamięta rozmowę, więc po umowie najmu działa dopytanie „a co z § 7?” (też jest na przycisku). Odświeżenie strony zaczyna nową rozmowę.
 
    Bez przeglądarki: w drugim oknie PowerShella wklejamy komendy z listy niżej. Każda z nich to osobne pytanie, bez pamięci rozmowy.
 
-3. Po każdej odpowiedzi pokazujemy powołane przepisy, np. `[KP art. 153]`. Agent wysyła do modelu całą bazę, więc czy przepis z niej pochodzi, sprawdzamy w `Infrastructure/Knowledge/przepisy.txt`.
+3. Po każdej odpowiedzi pokazujemy powołane przepisy, np. `[KP art. 153]`: najechanie pokazuje ich treść. Przepis wyróżniony przerywanym podkreśleniem to taki, którego agent nie dostał (mógł go podać z pamięci).
 
 4. Na koniec pokazujemy kod (lista na dole).
 

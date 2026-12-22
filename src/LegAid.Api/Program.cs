@@ -5,10 +5,12 @@ using LegAid.Api.Infrastructure.Documents;
 using LegAid.Api.Infrastructure.Knowledge;
 using LegAid.Api.Logic;
 using LegAid.Api.Logic.ContractAnalysis;
+using LegAid.Api.Logic.Knowledge;
 using LegAid.Api.Logic.Tools;
 using LegAid.Api.Presentation.Endpoints;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using OpenAI;
 
 // Composition root: jedyne miejsce, które zna wszystkie warstwy i skleja je przez DI.
@@ -51,11 +53,44 @@ builder.Services
     .UseLogging();
 
 builder.Services.Configure<KnowledgeOptions>(builder.Configuration.GetSection(KnowledgeOptions.SectionName));
+builder.Services.Configure<EmbeddingOptions>(builder.Configuration.GetSection(EmbeddingOptions.SectionName));
 builder.Services.Configure<ClockOptions>(builder.Configuration.GetSection(ClockOptions.SectionName));
 builder.Services.Configure<MinimumWageOptions>(builder.Configuration.GetSection(MinimumWageOptions.SectionName));
 builder.Services.AddSingleton<LegalTools>();
-builder.Services.AddSingleton<IKnowledgeSource>(
-    new FileKnowledgeSource(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "Knowledge", "przepisy.txt")));
+
+// Źródło przepisów według Knowledge:Source: mała baza z pliku (ADR-0003) albo Postgres z wyszukiwaniem (ADR-0012).
+// Postgres bez danych połączenia to błąd przy starcie, bez cichego powrotu do pliku.
+var knowledgeSource = builder.Configuration.GetSection(KnowledgeOptions.SectionName).Get<KnowledgeOptions>()?.Source ?? KnowledgeSourceKind.File;
+if (knowledgeSource == KnowledgeSourceKind.Postgres)
+{
+    var connectionString = builder.Configuration.GetConnectionString("Knowledge");
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "Knowledge:Source to Postgres, a brak ConnectionStrings:Knowledge. Ustaw: dotnet user-secrets set ConnectionStrings:Knowledge " +
+            "\"Host=...;Database=...;Username=...;Password=...\" --project src/LegAid.Api albo zmień Knowledge:Source na File.");
+    }
+
+    // Przez fabrykę, żeby kontener zamknął pulę połączeń przy wyłączaniu aplikacji.
+    builder.Services.AddSingleton(_ => PostgresKnowledgeSource.CreateDataSource(connectionString));
+    // Jeden HttpClient na całą aplikację; PooledConnectionLifetime odświeża połączenia (np. po zmianie trasy w Tailscale).
+    // Limit czasu z zapasem na długie zapytanie: serwer liczy ok. 285 tokenów na sekundę.
+    builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp => new OllamaEmbeddingGenerator(
+        new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromMinutes(2) },
+        sp.GetRequiredService<IOptions<EmbeddingOptions>>()));
+    builder.Services.AddSingleton<IKnowledgeSource>(sp => new PostgresKnowledgeSource(
+        sp.GetRequiredService<NpgsqlDataSource>(),
+        sp.GetRequiredService<IEmbeddingGenerator<string, Embedding<float>>>(),
+        sp.GetRequiredService<IOptions<EmbeddingOptions>>(),
+        sp.GetRequiredService<ILogger<PostgresKnowledgeSource>>()));
+}
+else
+{
+    builder.Services.AddSingleton<IKnowledgeSource>(
+        new FileKnowledgeSource(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "Knowledge", "przepisy.txt")));
+}
+
+builder.Services.AddSingleton<KnowledgeSelector>();
 
 builder.Services.AddSingleton<IAnonymizer, RegexAnonymizer>();
 builder.Services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
@@ -73,7 +108,7 @@ builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-app.Logger.LogInformation("Baza wiedzy: wczytano {Count} przepisów", app.Services.GetRequiredService<IKnowledgeSource>().GetAll().Count);
+await LogKnowledgeBaseAsync(app);
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -81,6 +116,7 @@ app.UseStatusCodePages();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi(); // /openapi/v1.json
+    app.MapKnowledgeSearchEndpoint(); // /api/knowledge/search?q=…: co dostałby agent
 }
 
 // Prezentacja: czat z wwwroot/index.html pod adresem /. Folder zostaje w korzeniu projektu,
@@ -93,3 +129,37 @@ app.MapContractEndpoints();
 app.MapKnowledgeEndpoints();
 
 app.Run();
+
+// Przy starcie: ile przepisów i skąd. Dla Postgresa sprawdzamy też model wektorów: wektory różnych modeli są nieporównywalne,
+// a wyszukiwanie dawałoby wtedy przypadkowe wyniki bez żadnego błędu. Niedostępny serwer to tylko ostrzeżenie, bo może wrócić.
+static async Task LogKnowledgeBaseAsync(WebApplication app)
+{
+    var knowledge = app.Services.GetRequiredService<IKnowledgeSource>();
+    if (knowledge is not PostgresKnowledgeSource postgres)
+    {
+        app.Logger.LogInformation("Baza wiedzy: plik, wczytano {Count} przepisów", knowledge.GetAll().Count);
+        return;
+    }
+
+    var model = app.Services.GetRequiredService<IOptions<EmbeddingOptions>>().Value.Model;
+    KnowledgeBaseInfo info;
+    try
+    {
+        info = await postgres.DescribeAsync();
+    }
+    // Tylko brak połączenia (serwer wyłączony, brak VPN). Błąd zwrócony przez Postgresa (złe hasło, brak tabeli przepisy)
+    // to zła konfiguracja, więc aplikacja nie startuje.
+    catch (Exception e) when (e is NpgsqlException and not PostgresException or TimeoutException)
+    {
+        app.Logger.LogWarning("Baza wiedzy: Postgres niedostępny ({Message}); wyszukiwanie nie zadziała, dopóki serwer nie wróci", e.Message);
+        return;
+    }
+
+    if (info.Models.Any(m => m != model))
+    {
+        throw new InvalidOperationException(
+            $"Wektory w bazie policzono modelem {string.Join(", ", info.Models)}, a Embeddings:Model to {model}. Przeładuj bazę albo popraw ustawienie.");
+    }
+
+    app.Logger.LogInformation("Baza wiedzy: Postgres, {Count} przepisów, model {Model}", info.Count, model);
+}

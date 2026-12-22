@@ -112,6 +112,15 @@
     cursor: help;
   }
   .cite:hover, .cite:focus-visible { outline: 1px solid var(--seal); outline-offset: 1px; }
+  /* Przepis, którego asystent nie dostał w materiale źródłowym (mógł go podać z pamięci). */
+  .cite.unverified {
+    background: var(--medium-soft);
+    color: var(--medium);
+    text-decoration: underline dashed;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .cite.unverified:hover, .cite.unverified:focus-visible { outline-color: var(--medium); }
 
   /* Podgląd treści przepisu po najechaniu albo kliknięciu etykiety; długi tekst przewija się w okienku. */
   .cite-pop {
@@ -286,6 +295,7 @@
   .risk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
   .clause { font-size: 19px; font-weight: 600; }
   .bot .risk p { margin: 0 0 .75em; }
+  .bot .risk .basis { color: var(--muted); font: 400 13.5px/1.6 var(--sans); }
   .bot .fix p {
     margin: 2px 0 0;
     padding: 8px 12px;
@@ -384,22 +394,47 @@
   const escapeHtml = text => text
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+  const unescapeHtml = html => html
+    .replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+
+  // Etykieta w postaci, w jakiej serwer zgłasza przepisy niezweryfikowane: akt + art./§ + numer, bez ustępu i punktu
+  // (np. "KP art. 151¹ § 1" → "KP art. 151¹"). Ten sam wzorzec co po stronie serwera.
+  // Akt nie zaczyna się od „art.” ani „§”; zapis „art. 30 § 1 KP” (numer przed aktem) też daje „KP art. 30”.
+  function normalizeLabel(text) {
+    const num = "\\d+[a-zł]{0,3}[⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]*";
+    const trimmed = text.trim();
+    const match = trimmed.match(new RegExp(`^(?!(?:art\\.|§)\\s)(?<act>.+?),? (?<unit>art\\.|§) (?<num>${num})`));
+    if (match) return `${match.groups.act} ${match.groups.unit} ${match.groups.num}`;
+    const reversed = trimmed.match(new RegExp(`^art\\. (?<num>${num})(?:\\s+(?:§|ust\\.|pkt|lit\\.)\\s*\\S+)*\\s+(?<act>\\S.*)$`));
+    return reversed ? `${reversed.groups.act} art. ${reversed.groups.num}` : null;
+  }
+
+  const unverifiedTitle = "Asystent nie dostał treści tego przepisu i mógł podać go z pamięci. Sprawdź go samodzielnie.";
+
   // Tekst modelu jest najpierw escapowany, więc nie może wstrzyknąć HTML na stronę.
-  function inline(text) {
+  // Etykieta przepisu to "[... art. ...]" albo "[akt § 1]" (rozporządzenia); samo "[§ 5]" nią nie jest.
+  // unverified: zbiór znormalizowanych etykiet, których asystent nie dostał; takie etykiety są wyróżnione.
+  function inline(text, unverified = null) {
     return escapeHtml(text)
-      .replace(/\[([^\[\]]*\bart\.[^\[\]]*)\]/g, (_, label) => `<span class="cite" tabindex="0">${label.replace(/\*/g, "")}</span>`)
+      .replace(/\[([^\[\]]*(?:\bart\.|\S,? § \d)[^\[\]]*)\]/g, (_, label) => {
+        label = label.replace(/\*/g, "");
+        return unverified?.has(normalizeLabel(unescapeHtml(label)))
+          ? `<span class="cite unverified" tabindex="0" title="${escapeHtml(unverifiedTitle)}">${label}</span>`
+          : `<span class="cite" tabindex="0">${label}</span>`;
+      })
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
   }
 
-  function renderMarkdown(source) {
+  function renderMarkdown(source, unverified = null) {
     const html = [];
     let list = null;
     let paragraph = [];
+    const format = text => inline(text, unverified);
 
     const closeList = () => { if (list) { html.push(`</${list}>`); list = null; } };
     const closeParagraph = () => {
-      if (paragraph.length) { html.push(`<p>${paragraph.map(inline).join("<br>")}</p>`); paragraph = []; }
+      if (paragraph.length) { html.push(`<p>${paragraph.map(format).join("<br>")}</p>`); paragraph = []; }
     };
 
     for (const raw of source.split(/\r?\n/)) {
@@ -414,14 +449,14 @@
         closeParagraph();
         const type = bullet ? "ul" : "ol";
         if (list !== type) { closeList(); html.push(`<${type}>`); list = type; }
-        html.push(`<li>${inline((bullet || numbered)[1])}</li>`);
+        html.push(`<li>${format((bullet || numbered)[1])}</li>`);
         continue;
       }
       if (heading || quote || /^(-{3,}|\*{3,})$/.test(line)) {
         closeParagraph();
         closeList();
-        if (heading) html.push(`<h3>${inline(heading[2])}</h3>`);
-        else if (quote) html.push(`<blockquote>${inline(quote[1])}</blockquote>`);
+        if (heading) html.push(`<h3>${format(heading[2])}</h3>`);
+        else if (quote) html.push(`<blockquote>${format(quote[1])}</blockquote>`);
         else html.push("<hr>");
         continue;
       }
@@ -525,6 +560,7 @@
   }
 
   // Czat: "delta" z kawałkiem tekstu, na końcu "done" albo "error". onText dostaje cały dotychczasowy tekst.
+  // "done" niesie etykiety przepisów, których asystent nie dostał (unverifiedLabels); zwraca { answer, unverified }.
   async function ask(message, onText) {
     const response = await fetch("/api/agent/ask/stream", {
       method: "POST",
@@ -535,12 +571,14 @@
     if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
 
     let answer = "";
+    let unverified = new Set();
     await readEvents(response, (type, data) => {
       if (type === "delta") onText(answer += data);
       else if (type === "error") throw new Error(data);
+      else if (type === "done") unverified = new Set(data?.unverifiedLabels ?? []);
       return type === "done";
     });
-    return answer;
+    return { answer, unverified };
   }
 
   form.addEventListener("submit", async event => {
@@ -570,22 +608,23 @@
 
     // Wskaźnik oczekiwania znika przy pierwszym kawałku tekstu, a potem odpowiedź rośnie na bieżąco.
     // Długą odpowiedź czyta się od góry, więc przewijamy tylko raz, do jej początku.
-    const showAnswer = text => {
+    // Przepisy niezweryfikowane wyróżniamy dopiero po "done", gdy serwer poda ich listę.
+    const showAnswer = (text, unverified = null) => {
       if (!bot) {
         waiting.stop();
         bot = add("bot", () => {});
         bot.scrollIntoView({ block: "start" });
       }
-      bot.innerHTML = renderMarkdown(text);
+      bot.innerHTML = renderMarkdown(text, unverified);
     };
 
     try {
-      const answer = await ask(message, text => {
+      const { answer, unverified } = await ask(message, text => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => showAnswer(text));
       });
       cancelAnimationFrame(frame);
-      showAnswer(answer);
+      showAnswer(answer, unverified);
       conversation.push({ role: "user", text: message }, { role: "assistant", text: answer });
     } catch (error) {
       cancelAnimationFrame(frame);
@@ -637,7 +676,7 @@
   };
 
   // Tekst z modelu w wielu wierszach: każdy wiersz przez inline (escapowanie), połączone <br>.
-  const lines = text => text.split(/\r?\n/).map(inline).join("<br>");
+  const lines = (text, unverified = null) => text.split(/\r?\n/).map(line => inline(line, unverified)).join("<br>");
 
   const sortedRisks = report => [...report.risks].sort((a, b) => levels[a.level].order - levels[b.level].order);
 
@@ -652,18 +691,29 @@
       .map(([level, count]) => `<span class="pill level-${level}">${levels[level].short}: ${count}</span>`)
       .join("");
 
+    // Przepisy, których analiza nie dostała w materiale źródłowym.
+    // Osobno dla ryzyk (względem przepisów weryfikatora) i brakujących postanowień (względem przepisów analityka).
+    const unverified = new Set(report.unverifiedLabels ?? []);
+    const unverifiedMissing = new Set(report.unverifiedMissingClauseLabels ?? []);
+
+    // Podstawa prawna jako klikalne etykiety, żeby było widać i oznaczenie, i treść przepisu.
+    const basis = risk => risk.legalBasis?.length
+      ? `<p class="basis">Podstawa prawna: ${risk.legalBasis.map(b => inline(`[${b}]`, unverified)).join(", ")}</p>`
+      : "";
+
     const risks = sortedRisks(report).map(risk => `
       <article class="risk level-${risk.level}">
         <div class="risk-top">
           <span class="clause">${escapeHtml(risk.clause)}</span>
           <span class="pill">${levels[risk.level].label}</span>
         </div>
-        <p>${lines(risk.problem)}</p>
-        <div class="fix"><span class="label">Proponowane brzmienie</span><p>${lines(risk.suggestion)}</p></div>
+        <p>${lines(risk.problem, unverified)}</p>
+        ${basis(risk)}
+        <div class="fix"><span class="label">Proponowane brzmienie</span><p>${lines(risk.suggestion, unverified)}</p></div>
       </article>`).join("");
 
     const missing = report.missingClauses.length
-      ? `<h3>Brakujące postanowienia</h3><ul>${report.missingClauses.map(c => `<li>${inline(c)}</li>`).join("")}</ul>`
+      ? `<h3>Brakujące postanowienia</h3><ul>${report.missingClauses.map(c => `<li>${inline(c, unverifiedMissing)}</li>`).join("")}</ul>`
       : "";
 
     return `
@@ -855,17 +905,20 @@
     if (citeTarget === cite && !citePop.hidden) return;
     citeTarget = cite;
     const label = cite.textContent.trim();
-    citePop.innerHTML = `<h4>${escapeHtml(label)}</h4><p class="missing">Wczytuję treść przepisu…</p>`;
+    const note = cite.classList.contains("unverified")
+      ? `<p class="missing">${escapeHtml("Asystent nie dostał tego przepisu — mógł go podać z pamięci.")}</p>`
+      : "";
+    citePop.innerHTML = `${note}<h4>${escapeHtml(label)}</h4><p class="missing">Wczytuję treść przepisu…</p>`;
     citePop.hidden = false;
     citePop.scrollTop = 0;
     placeArticle(cite);
 
     const article = await fetchArticle(label);
     if (citeTarget !== cite) return;
-    citePop.innerHTML = article
+    citePop.innerHTML = note + (article
       ? `<h4>${escapeHtml(article.label)}</h4>` + article.texts
           .map(text => `<p>${text.split(/\r?\n/).map(escapeHtml).join("<br>")}</p>`).join("<hr>")
-      : `<h4>${escapeHtml(label)}</h4><p class="missing">Brak treści tego przepisu w bazie.</p>`;
+      : `<h4>${escapeHtml(label)}</h4><p class="missing">Brak treści tego przepisu w bazie.</p>`);
     placeArticle(cite);
   }
 

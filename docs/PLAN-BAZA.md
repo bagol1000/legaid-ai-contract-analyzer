@@ -12,12 +12,22 @@ Ustalone:
 
 Do zrobienia teraz, po kolei:
 1. Serwer według `SERWER.md`: Postgres z pgvector działa, baza załadowana (3616 przepisów, test na Postgresie: recall@15 0,994, jak z plików). Ollama z modelem na serwerze też działa (GPU, ok. 230 ms na pytanie przez Tailscale).
-2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”) i ADR-0012; po akceptacji zmienić status ADR-0012, oznaczyć ADR-0003 jako zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
+2. Przegląd przez zespół: zestaw `retrieval-cases.json` (warto dopisać przypadki z powołaniami w różnych zapisach, np. „art. 101 1 KP”, „§ 3 rozporządzenia”); ADR-0012 zaakceptowany 2026-12-21, ADR-0003 zastąpiony. PR z gałęzi `baza-przepisow-i-brzmienia`.
 3. Wektory z serwera zgadzają się z zapisanymi w bazie (podobieństwo 0,9998, ten sam plik modelu); test z pytaniami liczonymi na serwerze: recall@15 0,994.
 4. RAG w API (sekcja 3), w trzech etapach, każdy osobnym PR-em:
-   - **Etap 1, aplikacja widzi bazę:** `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (domyślnie Postgres; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów.
-   - **Etap 2, agenci dostają znalezione przepisy:** zapytanie dla każdego agenta, poprawki promptów (`TODO(RAG, ADR-0012)`, dopiski części, nieaktualny tekst), sprawdzanie powołań w kodzie.
-   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja.
+   - **Etap 1, aplikacja widzi bazę** (zrobiony 2026-12-21, gałąź `rag`): `PostgresKnowledgeSource` z `Find(etykieta)` i `Search(pytanie, 15)` (wektor pytania z Ollamy z prefiksem instrukcji); przełącznik w ustawieniach między małą bazą z pliku a Postgresem (w etapie 1 domyślnie plik, agenci bez zmian; Postgres domyślnie od etapu 2; gdy serwer nie działa, błąd zamiast cichego powrotu do pliku); wykrywanie powołań w różnych zapisach („art. 101¹ KP”, „art. 101 1 k.p.”, „art. 750 Kodeksu cywilnego”) na podstawie `acts.json` i `KnowledgeLabel`, z testami; złożenie wyniku: powołane przepisy, wyszukane i stały rdzeń, bez duplikatów. Z długiego artykułu `Search` zwraca trafioną część i część 1 (wstęp, np. „Użyte w ustawie określenia oznaczają:”). Za długie zapytanie dzieli na kawałki, szuka dla każdego i łączy wyniki według najlepszego dopasowania.
+   - **Etap 2, agenci dostają znalezione przepisy** (zrobiony 2026-12-22, gałąź `rag`; na żywo: `umowa-najmu.docx`, 10 paragrafów, 30 s, w tym 9 s analityk razem z wektorami paragrafów; czat 4,5–5 s i 8–14 tys. tokenów wejścia; bez niepotwierdzonych etykiet): zapytanie dla każdego agenta, poprawki promptów (`TODO(RAG, ADR-0012)`, dopiski części, nieaktualny tekst), sprawdzanie powołań w kodzie, `Knowledge:Source` domyślnie `Postgres`. Ustalone 2026-12-21:
+     - czat: 15 przepisów dla bieżącego pytania, przepisy powołane przez model w odpowiedziach z historii (do 10, najnowsze najpierw, po etykiecie), powołane wprost przez użytkownika w całej rozmowie i 5 dla poprzedniego pytania (dopytania typu „a co z § 7?”); historia dla modelu bez zmian (20 wiadomości),
+     - analityk: zapytanie z początku umowy (tytuł, strony, przedmiot), powołania z całej umowy,
+     - recenzent: zapytanie z samego paragrafu, bez rodzaju umowy, żeby wektory paragrafów liczyły się równolegle z analitykiem; weryfikator: rdzeń i przepisy powołane w zgłoszonych problemach,
+     - etykiety spoza przepisów, które agent dostał: w raporcie zostają z oznaczeniem, w czacie lista po odpowiedzi i oznaczenie w przeglądarce.
+     Do sprawdzenia przy tym:
+     - czas: serwer liczy ok. 285 tokenów na sekundę (paragraf 1000 znaków ok. 1,8 s), więc umowa z 20 paragrafami to kilkadziesiąt sekund samych wektorów; zmierzyć i ewentualnie skracać zapytanie albo liczyć paragrafy równolegle z analitykiem,
+     - zawężanie do kategorii (`category`): pytanie o zakaz konkurencji z KP zwraca głównie ustawę o ochronie konkurencji i konsumentów; przepis z KP dokłada wtedy wykrywanie powołań.
+   - **Etap 3, jakość:** ewaluacja i porównanie z wynikiem bazowym, nowe przypadki z umowami o pracę, dokumentacja. Ustalone 2026-12-22:
+     - precyzja powołań w ewaluacji z `unverifiedLabels` z API (przepis, którego agent nie dostał, oblewa przypadek), a nie tylko „etykieta istnieje w bazie”; ostrzejsze i zgodne z ADR-0004,
+     - sprawdzić, czy analityk wskazuje brakujące postanowienia (w teście na żywo nie wskazał żadnych),
+     - przy każdej odpowiedzi zapisywać, skąd był przepis (wyszukiwanie, powołanie, narzędzie), żeby dało się rozstrzygnąć takie przypadki jak KP art. 30 w czacie.
 
 Kroki:
 1. **Zestaw testowy wyszukiwania** (zrobiony, czeka na przegląd zespołu): `tests/LegAid.Eval/retrieval-cases.json`, 79 pytań i fragmentów umów z oczekiwanymi przepisami z dużej bazy (np. „okres próbny na 6 miesięcy” → KP art. 25). `expected` to przepisy, które wyszukiwarka musi znaleźć w pierwszej dziesiątce; `alsoRelevant` są trafne, ale nie liczą się do wyniku; `why` wskazuje rozstrzygającą jednostkę. Przyda się też później w ewaluacji RAG.
@@ -27,7 +37,7 @@ Kroki:
    Modele otwarte wymagają przedrostka albo instrukcji przed zapytaniem (według karty modelu); bez tego wypadają gorzej, niż są. Odrzucony: `mmlw-retrieval-roberta-large`, bo czyta tylko ok. 512 tokenów, a nasze fragmenty mają do ok. 1500. Wynik zapisujemy w `EWALUACJA-WYNIKI.md`.
    Bazę przeliczamy raz na karcie, ale embedding każdego pytania aplikacja liczy na bieżąco. Serwer z bazą ma tylko GTX 1060, więc przy modelach otwartych mierzymy też czas jednego pytania na procesorze; model niewiele lepszy, a kilka razy wolniejszy, może przegrać.
    Mistral pominięty: darmowy tryb nie obejmuje API.
-3. **ADR-0012** (proponowany, czeka na zespół): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
+3. **ADR-0012** (zaakceptowany 2026-12-21): pgvector, same wektory i powołania wykrywane w kodzie, `qwen3-embedding:4b` w Ollamie na serwerze (zmiana z OpenRoutera 2026-12-20, pomiar w `EWALUACJA-WYNIKI.md`), brak trybu zapasowego.
 4. **Schemat bazy** (zrobiony, `db/schema.sql`): tabela `przepisy` z polami z `przepisy.jsonl`, `embedding halfvec(2560)` (bez indeksu) i nazwą modelu; tabela `embeddingi` z policzonymi wektorami według skrótu tekstu.
 5. **Ładowanie bazy** (zrobione): `dotnet run --project tools/LegAid.KnowledgeBuilder -- zaladuj` liczy brakujące wektory w Ollamie, zapisuje je po każdej paczce (przerwane ładowanie wznawia się) i podmienia tabelę `przepisy` w jednej transakcji. Połączenie (`ConnectionStrings:Knowledge`) i adres Ollamy (`Embeddings:OllamaUrl`) w user-secrets wspólnych z `LegAid.Api`. Sprawdzenie: `python tools/embedding-test/test_postgres.py`.
 Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł podglądać bazę (osobny użytkownik tylko do odczytu).
@@ -35,6 +45,14 @@ Opcjonalnie przy tej pracy: serwer MCP dla Postgresa, żeby Claude Code mógł p
 6. Dalej sekcje 3–5 niżej: `Search` w API, zapytania agentów, sprawdzanie powołań, ewaluacja i porównanie z wynikiem bazowym.
 
 Później, gdy RAG działa na co dzień: **automatyczne monitorowanie zmian w prawie**, działające samo, bez ręcznego uruchamiania. Zadanie według harmonogramu (np. codziennie; cron na serwerze z bazą albo GitHub Actions) w trybie „tylko sprawdź” pyta API Sejmu o nowelizacje i nowe teksty jednolite aktów z `acts.json` i zgłasza je (zgłoszenie na GitHubie albo mail); w wersji pełnej przebudowuje bazę i otwiera PR z diffem przepisów.
+
+Do rozważenia po ewaluacji (etap 3):
+- jeśli trafiona część długiego artykułu z częścią 1 nie wystarcza, narzędzie budujące bazę może powtarzać wstęp artykułu na początku każdej części; wtedy każda część jest zrozumiała sama i ma lepszy wektor (wymaga przebudowy bazy i przeliczenia wektorów, `BAZA-BRAKI.md`),
+- jeśli długie paragrafy umów gubią przepisy, dzielić na kawałki także zapytania krótsze niż limit (np. po ustępach); zestaw `retrieval-cases.json` ma tylko krótkie pytania (do 184 znaków), więc warto dopisać dłuższe fragmenty umów,
+- czat: jeśli dopytania dalej gubią kontekst, przed wyszukiwaniem model przepisuje pytanie na pełne, z kontekstem rozmowy (dodatkowe wywołanie modelu przy każdym pytaniu),
+- odesłania w treści przepisów („stosuje się art. 101¹ § 1”), których tekstu agent nie dostał: albo narzędzie `pobierz_przepis(etykieta)`, które model woła sam (dodatkowa runda z modelem, ryzyko nadużywania; pobrany przepis liczy się jako otrzymany przy sprawdzaniu powołań), albo kod dokłada przepisy, do których odsyłają otrzymane (odesłanie bez nazwy aktu = ten sam akt; `CitationDetector` i `FindManyAsync`, tylko z kilku najlepszych wyników i z limitem); wybrać po ewaluacji jedno albo nic,
+- etykiety spoza przepisów, które agent dostał: zamiast oznaczać, usuwać je w kodzie, a ryzyko bez żadnej potwierdzonej podstawy wyrzucać z raportu (zgodnie z ADR-0004; minus: ginie trafny problem z przepisem podanym z pamięci); usunięte zapisywać w logu dla ewaluacji,
+- limit łącznej długości przepisów w kontekście (np. `Knowledge:MaxChars` = 60 tys. znaków): po przekroczeniu najpierw odpadają dołożone części 1, potem wyniki najniżej w rankingu; rdzeń i powołane zostają. Typowo przepisy zajmują 5–8 tys. tokenów, skrajnie ok. 60 tys. (15 trafionych części z różnych długich artykułów, każda z częścią 1), więc to tylko zabezpieczenie. Przed etapem 2 sprawdzić okno kontekstu gpt-6-luna.
 
 PR #4 (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń, skille) jest scalony; zmiany z kroków 1–3 pójdą kolejnym PR-em.
 
