@@ -50,11 +50,37 @@ Do rozważenia po ewaluacji (etap 3):
 - jeśli trafiona część długiego artykułu z częścią 1 nie wystarcza, narzędzie budujące bazę może powtarzać wstęp artykułu na początku każdej części; wtedy każda część jest zrozumiała sama i ma lepszy wektor (wymaga przebudowy bazy i przeliczenia wektorów, `BAZA-BRAKI.md`),
 - jeśli długie paragrafy umów gubią przepisy, dzielić na kawałki także zapytania krótsze niż limit (np. po ustępach); zestaw `retrieval-cases.json` ma tylko krótkie pytania (do 184 znaków), więc warto dopisać dłuższe fragmenty umów,
 - czat: jeśli dopytania dalej gubią kontekst, przed wyszukiwaniem model przepisuje pytanie na pełne, z kontekstem rozmowy (dodatkowe wywołanie modelu przy każdym pytaniu),
-- odesłania w treści przepisów („stosuje się art. 101¹ § 1”), których tekstu agent nie dostał: albo narzędzie `pobierz_przepis(etykieta)`, które model woła sam (dodatkowa runda z modelem, ryzyko nadużywania; pobrany przepis liczy się jako otrzymany przy sprawdzaniu powołań), albo kod dokłada przepisy, do których odsyłają otrzymane (odesłanie bez nazwy aktu = ten sam akt; `CitationDetector` i `FindManyAsync`, tylko z kilku najlepszych wyników i z limitem); wybrać po ewaluacji jedno albo nic,
+- narzędzie `pobierz_przepis(etykieta)`, które model woła sam, jeśli graf odesłań („Ulepszenia analizy”) nie wystarczy (dodatkowa runda z modelem, ryzyko nadużywania; pobrany przepis liczy się jako otrzymany przy sprawdzaniu powołań),
 - etykiety spoza przepisów, które agent dostał: zamiast oznaczać, usuwać je w kodzie, a ryzyko bez żadnej potwierdzonej podstawy wyrzucać z raportu (zgodnie z ADR-0004; minus: ginie trafny problem z przepisem podanym z pamięci); usunięte zapisywać w logu dla ewaluacji,
 - limit łącznej długości przepisów w kontekście (np. `Knowledge:MaxChars` = 60 tys. znaków): po przekroczeniu najpierw odpadają dołożone części 1, potem wyniki najniżej w rankingu; rdzeń i powołane zostają. Typowo przepisy zajmują 5–8 tys. tokenów, skrajnie ok. 60 tys. (15 trafionych części z różnych długich artykułów, każda z częścią 1), więc to tylko zabezpieczenie. Przed etapem 2 sprawdzić okno kontekstu gpt-6-luna.
 
 PR #4 (narzędzie i baza przepisów, brzmienia, narzędzia do obliczeń, skille) jest scalony; zmiany z kroków 1–3 pójdą kolejnym PR-em.
+
+## Ulepszenia analizy (ustalone 2026-12-29)
+
+Wyszukiwanie po znaczeniu nie wykryje trzech rzeczy: braków w umowie, sprzeczności między paragrafami i przepisów, do których odsyła znaleziony przepis.
+
+Kolejność:
+1. Ewaluacja (etap 3), także z przypadkami na te trzy luki i z długimi paragrafami. Wynik obecnej wersji to nowy punkt odniesienia.
+2. Rozpoznanie rodzaju umowy i stron (konsument czy firma) na początku analizy, przed wyszukiwaniem przepisów.
+3. Checklisty według rodzaju umowy: umowa o pracę (KP art. 29 § 1), potem zlecenie i najem. Analityk sprawdza umowę punkt po punkcie. Informacje, które pracodawca może podać osobno (art. 29 § 3), nie są brakiem umowy.
+4. Sprawdzanie spójności: agent z całą umową szuka sprzecznych terminów, kwot, definicji i odwołań do nieistniejących paragrafów.
+5. Ponowna ewaluacja i decyzja, co dalej.
+
+| Ulepszenie | Co daje | Kiedy |
+|---|---|---|
+| Checklisty | wykrywa braki w umowie | zaraz po ewaluacji |
+| Agent spójności | wykrywa sprzeczne paragrafy | zaraz po ewaluacji |
+| Graf odesłań: tabela par w Postgresie, budowana przez `KnowledgeBuilder`, i krótka ręczna lista par bez odesłania (np. KC art. 483 i 484) | dokłada powiązane przepisy, jeden poziom, z limitem | następne w kolejności |
+| Premia w rankingu dla kategorii zgodnej z rodzajem umowy, bez odcinania reszty | mniej przepisów nie na temat | następne w kolejności |
+| Cała umowa jako kontekst dla recenzenta | mniej fałszywych alarmów | jeśli ewaluacja je pokaże |
+| Dzielenie długich paragrafów | trafniejsze wyszukiwanie | jeśli gubią przepisy |
+| Hybryda, reranker, HyDE | trafniejsze wyszukiwanie | jeśli właściwe przepisy nie trafiają do piętnastki |
+| GraphRAG, cała baza w kontekście | niewiele przy tej bazie | nie robimy |
+
+**Niespójności bez podstawy w przepisie pokazujemy w raporcie**, w osobnej sekcji „Niespójności”, z cytatami z obu miejsc; kod sprawdza, czy cytaty są w umowie. Ryzyka prawne dalej wymagają przepisu. To wyjątek od ADR-0004, więc przed wdrożeniem potrzebny jest ADR.
+
+Do ustalenia: kto z wiedzą prawniczą sprawdzi checklisty i przypadki testowe.
 
 ## 1. Źródła
 

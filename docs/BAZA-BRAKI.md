@@ -2,6 +2,23 @@
 
 Czego nie ma w `knowledge/przepisy.jsonl` albo co jest tam niepełne. Lista aktów jest w `tools/LegAid.KnowledgeBuilder/acts.json`, a szczegóły każdego przebiegu narzędzia w `knowledge/raport.md`.
 
+## Kolejność uzupełniania (ustalona 2026-12-29)
+
+| Co | Skąd | Priorytet |
+|---|---|---|
+| Rozporządzenie o urlopie wypoczynkowym | ręczne ujednolicenie | wysoki |
+| RODO, wybrane artykuły | EUR-Lex, ręcznie do `reczne/` | wysoki |
+| Rejestr klauzul i decyzje UOKiK | wniosek o eksport, wysłać od razu | wysoki, czeka na UOKiK |
+| Rozporządzenia o odpowiedzialności materialnej za mienie | przepisać ręcznie | średni |
+| Odsetki ustawowe | obwieszczenia, trzeba odświeżać | średni |
+| Akty z nowelizacjami po tekście jednolitym | nowy tekst jednolity albo obsługa tekstu ujednoliconego | średni |
+| Ustawa o ochronie danych osobowych (2018) | API Sejmu | niski: głównie Prezes UODO, postępowania i kary |
+| Orzecznictwo SN i TSUE | SAOS, EUR-Lex | później |
+
+**RODO:** art. 4–7, 9, 13–22, 26, 28, 44, 46, 49 i 82, z uwzględnieniem sprostowań. Trzeba też dopisać „RODO” w `ActNames.cs` i w wyrażeniu na etykiety w `tests/LegAid.Eval/Checks.cs`. Dane pracowników reguluje też KP (art. 22¹–22³), który jest w bazie.
+
+**Klauzule UOKiK** trzymamy osobno od przepisów, jako przykłady podobnych zapisów; podstawą oceny zostaje KC art. 385¹.
+
 ## Akty bez tekstu jednolitego (do ujednolicenia ręcznie)
 
 Były nowelizowane, a nie mają tekstu jednolitego, więc tekst pierwotny jest nieaktualny. Nie ma ich w `acts.json`.
